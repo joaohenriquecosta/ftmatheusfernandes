@@ -6,7 +6,6 @@ import { DevCredit } from "@/components/dev-credit";
 import { FormInscricao } from "@/components/form-inscricao";
 import * as turmaModel from "@/models/turma";
 
-
 export const metadata: Metadata = {
   title: "Inscrição — Curso Joelho no Esporte · São Carlos",
   robots: { index: false },

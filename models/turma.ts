@@ -33,6 +33,8 @@ export type Turma = {
   paginaInscricao?: string;
   /** Aceita estudante de qualquer ano (padrão: só penúltimo e último ano). */
   qualquerAno?: boolean;
+  /** Fecha o checkout quando as vagas acabam (pagos + pendentes da última hora). */
+  fechaAoLotar?: boolean;
   /** Exige autorizar uso de imagem/voz nas gravações (curso gravado). */
   autorizaImagem?: boolean;
 };
@@ -129,7 +131,8 @@ const TURMAS: Record<string, Turma> = {
     local: "Clínica Aviven · Centro",
     datas: "27 e 28 de Fevereiro de 2027",
     cargaHoraria: "20h",
-    vagas: 8, // limite do espaço atual; o checkout fecha ao lotar
+    vagas: 8, // limite do espaço atual
+    fechaAoLotar: true,
     exigeRegistro: true,
     qualquerAno: true,
     paginaInscricao: "/turmas/dry-needling/inscricao",
@@ -234,7 +237,6 @@ export type Cupom = {
   indicacao?: true;
 };
 
-/** Retorna o valor a cobrar com o cupom, ou null se inválido/expirado. */
 /**
  * Códigos pessoais de indicação (4 caracteres, ex.: TN5T), só para pessoas
  * escolhidas pelos sócios. Quem usa paga o valor integral; quem indicou ganha
@@ -255,6 +257,7 @@ export function codigoIndicacao(
   return codigos[c]?.turmas.includes(turma.slug) ? c : null;
 }
 
+/** Retorna o valor a cobrar com o cupom, ou null se inválido/expirado. */
 export function aplicarCupom(
   turma: Turma,
   lote: Lote,

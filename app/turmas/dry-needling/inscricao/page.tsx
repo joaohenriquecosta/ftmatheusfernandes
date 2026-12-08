@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { DevCredit } from "@/components/dev-credit";
 import { FormInscricao } from "@/components/form-inscricao";
+import * as orderModel from "@/models/order";
 import * as turmaModel from "@/models/turma";
 
 export const metadata: Metadata = {
@@ -23,6 +24,9 @@ export default async function InscricaoPage({
   const turma = turmaModel.get(SLUG);
   const lote = turma && turmaModel.getLoteVigente(turma);
   if (!turma || !lote) notFound();
+  const esgotado =
+    turma.fechaAoLotar &&
+    (await orderModel.vagasOcupadas(`turma:${SLUG}`)) >= turma.vagas;
 
   const brl = (c: number) =>
     (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -49,18 +53,34 @@ export default async function InscricaoPage({
             >
               Quase <em className="font-light text-[#E89B3C] italic">lá.</em>
             </h1>
-            <FormInscricao
-              action={`/api/turmas/${SLUG}/comprar`}
-              erro={erro}
-              curso={turma.nome}
-              datas={turma.datas}
-              onde={`${turma.local} · ${turma.cidade}/${turma.uf}`}
-              lote={lote.nome}
-              valorEstudante={brl(turmaModel.valorDoLote(lote, "estudante"))}
-              valorProfissional={brl(turmaModel.valorDoLote(lote, "profissional"))}
-              qualquerAno={turma.qualquerAno}
-              autorizaImagem={turma.autorizaImagem}
-            />
+            {esgotado ? (
+              <p className="border-l-2 border-[#E89B3C] pl-4 text-[15px] leading-[1.6] text-[#4A524C]">
+                As {turma.vagas} vagas desta turma foram preenchidas. Fale com a
+                gente no{" "}
+                <a
+                  href="https://wa.me/5516991167474?text=Ol%C3%A1!%20Quero%20entrar%20na%20lista%20de%20espera%20do%20Dry%20Needling."
+                  className="text-[#1F4A33] underline underline-offset-2"
+                >
+                  WhatsApp
+                </a>{" "}
+                para entrar na lista de espera.
+              </p>
+            ) : (
+              <FormInscricao
+                action={`/api/turmas/${SLUG}/comprar`}
+                erro={erro}
+                curso={turma.nome}
+                datas={turma.datas}
+                onde={`${turma.local} · ${turma.cidade}/${turma.uf}`}
+                lote={lote.nome}
+                valorEstudante={brl(turmaModel.valorDoLote(lote, "estudante"))}
+                valorProfissional={brl(
+                  turmaModel.valorDoLote(lote, "profissional"),
+                )}
+                qualquerAno={turma.qualquerAno}
+                autorizaImagem={turma.autorizaImagem}
+              />
+            )}
           </div>
         </div>
         <DevCredit />

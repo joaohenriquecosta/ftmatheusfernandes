@@ -52,14 +52,11 @@ export async function POST(
   const erro = (codigo: string) =>
     NextResponse.redirect(new URL(`${pagina}?erro=${codigo}`, req.url), 303);
 
-  // Turma com número de vagas: fecha quando os pagos (sem contar pedidos de
-  // saldo) chegam ao limite. Dois pagamentos simultâneos na última vaga podem
-  // passar; conferir em /admin/inscricoes.
-  if (turma.vagas > 0) {
-    const pagos = (await orderModel.list(`turma:${slug}`)).filter(
-      (o) => o.status === "paid" && !o.parentId,
-    ).length;
-    if (pagos >= turma.vagas) return erro("esgotado");
+  // Turma que fecha ao lotar: conta pagos + links abertos na última hora.
+  // Ainda pode passar de 1–2 se alguém pagar um link com mais de 1h;
+  // conferir em /admin/inscricoes.
+  if (turma.fechaAoLotar && (await orderModel.vagasOcupadas(`turma:${slug}`)) >= turma.vagas) {
+    return erro("esgotado");
   }
 
   // Página intermediária (/turmas/[slug]/inscricao) manda nome/email/whats.

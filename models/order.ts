@@ -168,6 +168,20 @@ export async function list(context?: string): Promise<Order[]> {
   return rows.map(fromRow);
 }
 
+/**
+ * Vagas ocupadas: pedidos pagos + pendentes criados na última hora (o link de
+ * pagamento aberto ainda pode ser pago). Pedidos de saldo não contam.
+ */
+export async function vagasOcupadas(context: string, now: Date = new Date()): Promise<number> {
+  const umaHoraAtras = now.getTime() - 60 * 60 * 1000;
+  return (await list(context)).filter(
+    (o) =>
+      !o.parentId &&
+      (o.status === "paid" ||
+        (o.status === "pending" && new Date(o.createdAt).getTime() > umaHoraAtras)),
+  ).length;
+}
+
 /** Saldo devedor em centavos (0 = quitado / sem sinal). */
 export function balanceCents(o: Order): number {
   // Só quem pagou o sinal deve saldo. amountCents (não paidAmountCents, que inclui juros).
