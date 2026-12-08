@@ -3,11 +3,12 @@ import Link from "next/link";
 
 import { DevCredit } from "@/components/dev-credit";
 import { ArrowRight } from "@/components/icons";
+import * as turmaModel from "@/models/turma";
 
 export const metadata: Metadata = {
-  title: "Curso de Dry Needling — São Carlos · 14 e 15 de Novembro",
+  title: "Curso de Dry Needling — São Carlos · 27 e 28 de Fevereiro",
   description:
-    "20 horas presenciais de Dry Needling com Matheus Fernandes. Prática baseada em evidência, pontos-gatilho e raciocínio clínico. Clínica Aviven, São Carlos/SP.",
+    "20 horas presenciais de Dry Needling com Matheus Fernandes, para estudantes e fisioterapeutas. Prática baseada em evidência, pontos-gatilho e raciocínio clínico. Turma de 8 vagas, São Carlos/SP.",
 };
 
 const FRAUNCES = "var(--font-fraunces), Georgia, serif";
@@ -16,6 +17,8 @@ const WHATSAPP_URL =
 const INSCRICAO_URL = "/turmas/dry-needling/inscricao";
 
 export default function DryNeedlingPage() {
+  const turma = turmaModel.get("dry-needling-2027")!;
+  const valor = turma.lotes[0].valorCents / 100;
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#FAF7F1] text-[#1A1F1B]">
       <div
@@ -38,7 +41,7 @@ export default function DryNeedlingPage() {
           </span>
         </Link>
         <div className="hidden text-[11px] tracking-[0.18em] text-[#4A524C] uppercase md:block">
-          Turma · São Carlos 2026
+          Turma · São Carlos 2027
         </div>
       </nav>
 
@@ -85,7 +88,7 @@ export default function DryNeedlingPage() {
                   fontStyle: "italic",
                 }}
               >
-                14
+                27
               </div>
               <div className="relative border-l-[3px] border-[#E89B3C] py-2 pl-8">
                 <div className="mb-2 text-[11px] font-semibold tracking-[0.28em] text-[#E89B3C] uppercase">
@@ -95,14 +98,14 @@ export default function DryNeedlingPage() {
                   className="text-[clamp(48px,7vw,80px)] leading-none tracking-[-0.02em] text-[#1F4A33]"
                   style={{ fontFamily: FRAUNCES }}
                 >
-                  14 <em className="font-light text-[#E89B3C] italic">&amp;</em>{" "}
-                  15
+                  27 <em className="font-light text-[#E89B3C] italic">&amp;</em>{" "}
+                  28
                 </div>
                 <div
                   className="text-[24px] font-light text-[#4A524C]"
                   style={{ fontFamily: FRAUNCES }}
                 >
-                  Novembro de 2026
+                  Fevereiro de 2027
                 </div>
               </div>
 
@@ -118,7 +121,13 @@ export default function DryNeedlingPage() {
                   ambos os dias
                 </Info>
                 <Info label="Carga horária">20 horas</Info>
-                <Info label="Vagas">Limitadas</Info>
+                <Info label="Vagas">{turma.vagas} vagas</Info>
+                <div className="col-span-2">
+                  <Info label="Para quem">
+                    Estudantes de Fisioterapia (com matrícula) e
+                    fisioterapeutas (com CREFITO)
+                  </Info>
+                </div>
               </div>
             </div>
           </div>
@@ -245,8 +254,9 @@ export default function DryNeedlingPage() {
                 <em className="font-light text-[#F4C690] italic">único.</em>
               </h2>
               <p className="max-w-[480px] text-[14px] leading-[1.6] text-[#FAF7F1]/70">
-                Pagamento via Pix ou cartão em até 12x. Confirmação imediata
-                e adição ao grupo de WhatsApp da turma.
+                Mesmo valor para estudantes e fisioterapeutas. Pagamento via
+                Pix ou cartão em até 12x. Confirmação imediata e adição ao
+                grupo de WhatsApp da turma. Turma de {turma.vagas} vagas.
               </p>
             </div>
             <div className="lg:col-span-5">
@@ -258,7 +268,7 @@ export default function DryNeedlingPage() {
                   className="text-[clamp(56px,8vw,96px)] leading-none tracking-[-0.02em]"
                   style={{ fontFamily: FRAUNCES }}
                 >
-                  <span className="text-[0.4em] text-[#F4C690]">R$ </span>500
+                  <span className="text-[0.4em] text-[#F4C690]">R$ </span>{valor}
                 </div>
                 <a
                   href={INSCRICAO_URL}
@@ -297,7 +307,7 @@ export default function DryNeedlingPage() {
             </div>
           </div>
           <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-[#1F4A33]/15 pt-6 text-[11px] tracking-[0.18em] text-[#4A524C] uppercase md:flex-row md:items-center">
-            <div>© 2026 Matheus Fernandes · Todos os direitos reservados</div>
+            <div>© 2027 Matheus Fernandes · Todos os direitos reservados</div>
             <a
               href={WHATSAPP_URL}
               target="_blank"

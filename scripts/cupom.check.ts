@@ -2,6 +2,13 @@
 import assert from "node:assert";
 import * as t from "../models/turma.ts";
 const turma = t.get("dry-needling")!, lote = turma.lotes[0];
+// DN 2027: R$650 único, 8 vagas; cupons da turma antiga não valem
+const dn = t.get("dry-needling-2027")!;
+assert.equal(dn.lotes[0].valorCents, 65000); assert.equal(dn.vagas, 8);
+assert.equal(t.aplicarCupom(dn, dn.lotes[0], "INDICACAO"), null);
+assert.equal(t.aplicarCupom(dn, dn.lotes[0], "TN5T"), null); // código não cadastrado
+assert.equal(t.codigoIndicacao(dn, " tn5t ", { TN5T: { turmas: ["dry-needling-2027"] } }), "TN5T");
+assert.equal(t.codigoIndicacao(t.get("joelho")!, "TN5T", { TN5T: { turmas: ["dry-needling-2027"] } }), null);
 const c = t.aplicarCupom(turma, lote, " metade ", new Date("2026-10-31T23:00:00-03:00"))!;
 assert.equal(c.valorCents, 25000); assert.equal(c.balanceDueAt, "2026-11-14T08:00:00-03:00");
 assert.equal(t.aplicarCupom(turma, lote, "METADE", new Date("2026-11-01T00:00:01-03:00")), null);

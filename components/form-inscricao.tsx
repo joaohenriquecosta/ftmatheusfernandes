@@ -10,7 +10,8 @@ const ERROS: Record<string, string> = {
   whatsapp: "Confira o WhatsApp: celular com DDD e o 9 na frente.",
   registro: "Confira a matrícula (estudante) ou o CREFITO (fisioterapeuta).",
   autorizo: "É preciso autorizar o uso de imagem nas gravações para participar.",
-  cupom: "Cupom inválido ou expirado.",
+  cupom: "Cupom ou código inválido ou expirado.",
+  esgotado: "As vagas desta turma esgotaram. Fale com a gente no WhatsApp para entrar na lista de espera.",
 };
 
 export function FormInscricao(props: {
@@ -22,14 +23,21 @@ export function FormInscricao(props: {
   lote: string;
   valorEstudante: string;
   valorProfissional: string;
+  /** Aceita estudante de qualquer ano (padrão: penúltimo e último). */
+  qualquerAno?: boolean;
+  /** Pede autorização de uso de imagem nas gravações. */
+  autorizaImagem?: boolean;
 }) {
   const [categoria, setCategoria] = useState<"estudante" | "profissional" | "">("");
-  const valor =
-    categoria === "estudante"
+  const precoUnico = props.valorEstudante === props.valorProfissional;
+  const valor = precoUnico
+    ? props.valorProfissional
+    : categoria === "estudante"
       ? props.valorEstudante
       : categoria === "profissional"
         ? props.valorProfissional
         : `${props.valorEstudante} a ${props.valorProfissional}`;
+  const preco = (v: string) => (precoUnico ? "" : ` · ${v}`);
   const msg = props.erro ? ERROS[props.erro] : undefined;
 
   return (
@@ -68,8 +76,14 @@ export function FormInscricao(props: {
           <div className="grid gap-2">
             {(
               [
-                ["estudante", `Estudante · ${props.valorEstudante}`, "Penúltimo ou último ano de Fisioterapia"],
-                ["profissional", `Fisioterapeuta · ${props.valorProfissional}`, "Formado, com CREFITO"],
+                [
+                  "estudante",
+                  `Estudante${preco(props.valorEstudante)}`,
+                  props.qualquerAno
+                    ? "Matriculado em Fisioterapia"
+                    : "Penúltimo ou último ano de Fisioterapia",
+                ],
+                ["profissional", `Fisioterapeuta${preco(props.valorProfissional)}`, "Formado, com CREFITO"],
               ] as const
             ).map(([v, t, d]) => (
               <label
@@ -104,6 +118,12 @@ export function FormInscricao(props: {
                 Ano do curso
               </legend>
               <div className="flex flex-wrap gap-x-8 gap-y-2 text-[15px] text-[#1F4A33]">
+                {props.qualquerAno && (
+                  <label className="inline-flex min-h-11 items-center gap-3">
+                    <input type="radio" name="ano" value="anterior" required className="h-4 w-4 accent-[#1F4A33]" />
+                    1º ao 3º ano
+                  </label>
+                )}
                 <label className="inline-flex min-h-11 items-center gap-3">
                   <input type="radio" name="ano" value="penultimo" required className="h-4 w-4 accent-[#1F4A33]" />
                   Penúltimo ano
@@ -121,6 +141,10 @@ export function FormInscricao(props: {
               pattern=".*\\d.*"
               title="Informe o número de matrícula"
             />
+            <p className="-mt-3 text-[12px] leading-[1.55] text-[#4A524C]">
+              O certificado de estudante só tem validade depois que você
+              concluir a graduação.
+            </p>
           </>
         )}
         {categoria === "profissional" && (
@@ -134,15 +158,23 @@ export function FormInscricao(props: {
           />
         )}
 
-        <Field label="Cupom (opcional)" name="cupom" required={false} autoComplete="off" />
+        <Field
+          label="Cupom ou código de indicação (opcional)"
+          name="cupom"
+          required={false}
+          autoComplete="off"
+          autoCapitalize="characters"
+        />
 
-        <label className="flex items-start gap-3 text-[13px] leading-[1.55] text-[#4A524C]">
-          <input type="checkbox" name="autorizo" value="sim" required className="mt-1 h-4 w-4 shrink-0 accent-[#1F4A33]" />
-          <span>
-            Autorizo o uso da minha imagem e voz nas gravações do curso, para
-            fins educacionais e de divulgação do Matheus Fernandes.
-          </span>
-        </label>
+        {props.autorizaImagem && (
+          <label className="flex items-start gap-3 text-[13px] leading-[1.55] text-[#4A524C]">
+            <input type="checkbox" name="autorizo" value="sim" required className="mt-1 h-4 w-4 shrink-0 accent-[#1F4A33]" />
+            <span>
+              Autorizo o uso da minha imagem e voz nas gravações do curso, para
+              fins educacionais e de divulgação do Matheus Fernandes.
+            </span>
+          </label>
+        )}
       </div>
 
       <button

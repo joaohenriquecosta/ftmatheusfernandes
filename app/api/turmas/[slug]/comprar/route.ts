@@ -52,6 +52,16 @@ export async function POST(
   const erro = (codigo: string) =>
     NextResponse.redirect(new URL(`${pagina}?erro=${codigo}`, req.url), 303);
 
+  // Turma com número de vagas: fecha quando os pagos (sem contar pedidos de
+  // saldo) chegam ao limite. Dois pagamentos simultâneos na última vaga podem
+  // passar; conferir em /admin/inscricoes.
+  if (turma.vagas > 0) {
+    const pagos = (await orderModel.list(`turma:${slug}`)).filter(
+      (o) => o.status === "paid" && !o.parentId,
+    ).length;
+    if (pagos >= turma.vagas) return erro("esgotado");
+  }
+
   // Página intermediária (/turmas/[slug]/inscricao) manda nome/email/whats.
   // Botões antigos sem form continuam funcionando (campos vazios).
   const form = await req.formData().catch(() => null);
@@ -78,9 +88,9 @@ export async function POST(
   let registro: string | undefined;
   if (turma.exigeRegistro) {
     if (!form) return erro("registro");
-    const r = lerRegistro(field);
+    const r = lerRegistro(field, turma.qualquerAno);
     if (!r) return erro("registro");
-    if (field("autorizo") !== "sim") return erro("autorizo");
+    if (turma.autorizaImagem && field("autorizo") !== "sim") return erro("autorizo");
     categoria = r.categoria;
     registro = r.registro;
   }
@@ -97,7 +107,15 @@ export async function POST(
   const sinal = !!cupom?.balanceDueAt;
   const description = `${turma.nome} · ${lote.nome}${
     categoria ? ` · ${categoria === "estudante" ? "estudante" : "profissional"}` : ""
-  }${sinal ? " · 50% (sinal)" : cupom ? ` · cupom ${cupom.code}` : ""}`;
+  }${
+    sinal
+      ? " · 50% (sinal)"
+      : cupom?.indicacao
+        ? ` · indicação ${cupom.code}`
+        : cupom
+          ? ` · cupom ${cupom.code}`
+          : ""
+  }`;
 
   const order = await orderModel.create({
     amountCents,
@@ -136,14 +154,18 @@ const ANOS: Record<string, string> = {
   penultimo: "penúltimo ano",
   ultimo: "último ano",
 };
+/** Só em turmas com `qualquerAno`. */
+const ANO_ANTERIOR = "1º ao 3º ano";
 
 function lerRegistro(
   field: (k: string) => string | undefined,
+  qualquerAno?: boolean,
 ): { categoria: turmaModel.Categoria; registro: string } | null {
   const categoria = field("categoria");
   if (categoria === "estudante") {
     const instituicao = field("instituicao");
-    const ano = ANOS[field("ano") ?? ""];
+    const a = field("ano") ?? "";
+    const ano = ANOS[a] ?? (qualquerAno && a === "anterior" ? ANO_ANTERIOR : undefined);
     const matricula = field("matricula");
     if (!instituicao || !ano || !matricula || !/\d/.test(matricula)) return null;
     return {

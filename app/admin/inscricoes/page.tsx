@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import * as lista from "@/models/lista";
 import * as order from "@/models/order";
+import { CASHBACK_INDICACAO_CENTS } from "@/models/turma";
 
 export const metadata: Metadata = {
   title: "Inscrições",
@@ -33,6 +34,12 @@ export default async function InscricoesPage({
   const inscritos = paid.filter((o) => !o.parentId).length;
   const brl = (c: number) =>
     (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  // Cashback de indicação: pedidos pagos com descrição "· indicação XXXX".
+  const indicacoes = new Map<string, string[]>();
+  for (const o of paid) {
+    const m = o.description.match(/· indicação (\w+)/);
+    if (m) indicacoes.set(m[1], [...(indicacoes.get(m[1]) ?? []), o.customerName ?? o.id.slice(0, 8)]);
+  }
   const dt = (iso?: string) =>
     iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—";
 
@@ -45,6 +52,19 @@ export default async function InscricoesPage({
         {rows.length} cliques · {inscritos} pagos ·{" "}
         {brl(paid.reduce((s, o) => s + (o.paidAmountCents ?? 0), 0))}
       </p>
+      {indicacoes.size > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-2 text-[16px] text-[#1F4A33]">Cashback de indicação</h2>
+          <ul className="space-y-1">
+            {[...indicacoes].map(([codigo, nomes]) => (
+              <li key={codigo}>
+                <b>{codigo}</b> · {nomes.length} indicado(s) pago(s) ·{" "}
+                <b>{brl(nomes.length * CASHBACK_INDICACAO_CENTS)}</b> a devolver ({nomes.join(", ")})
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
