@@ -262,7 +262,8 @@ export default function DryNeedlingPage() {
               <p className="mb-10 max-w-[480px] text-[14px] leading-[1.6] text-[#FAF7F1]/70">
                 Mesmo valor para estudantes e fisioterapeutas, sem juros. Você
                 paga a 1ª parcela na inscrição e as próximas pelo link que chega
-                no seu e-mail. Prefere à vista? Pix ou cartão em até 12x.
+                no seu e-mail. Também dá pra pagar tudo de uma vez: Pix à
+                vista ou cartão em até 12x, com os juros da maquininha.
                 Turma de {turma.vagas} vagas.
               </p>
               <ol className="max-w-[480px] border-t border-[#FAF7F1]/15">
