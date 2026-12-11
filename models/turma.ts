@@ -138,7 +138,8 @@ const TURMAS: Record<string, Turma> = {
     uf: "SP",
     local: "Clínica Aviven · Centro",
     datas: "27 e 28 de Fevereiro de 2027",
-    cargaHoraria: "20h",
+    // 20h no fim de semana + 10h de prática supervisionada com o Matheus (Acórdão COFFITO 481: mín. 30h).
+    cargaHoraria: "30h",
     vagas: 8, // limite do espaço atual
     fechaAoLotar: true,
     exigeRegistro: true,

@@ -38,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!c) return {};
   const pasta = `${BASE}/${c.codigo.toLowerCase()}`;
   const title = `${c.nome} — Certificado · ${CURSO}`;
-  const description = `${c.nome} concluiu o ${CURSO} (20 horas presenciais) com Matheus Fernandes, Fisioterapeuta Esportivo. Código ${c.codigo}.`;
+  const description = `${c.nome} concluiu o ${CURSO} (30 horas: 20h presenciais + 10h de prática supervisionada) com Matheus Fernandes, Fisioterapeuta Esportivo. Código ${c.codigo}.`;
   return {
     title,
     description,
@@ -186,7 +186,11 @@ export default async function CertificadoPage({ params }: Props) {
           <Info label="Titular">{c.nome}</Info>
           {c.crefito && <Info label="CREFITO">{c.crefito}</Info>}
           <Info label="Curso">{CURSO}</Info>
-          <Info label="Carga horária">20 horas presenciais</Info>
+          <Info label="Carga horária">
+            30 horas
+            <br />
+            <span className="text-[#4A524C]">20h presenciais + 10h de prática supervisionada</span>
+          </Info>
           <Info label="Realização">14 e 15 de novembro de 2026</Info>
           <Info label="Local">Clínica Aviven · São Carlos/SP</Info>
           <Info label="Emissor">

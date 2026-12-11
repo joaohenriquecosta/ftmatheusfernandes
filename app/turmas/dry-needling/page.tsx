@@ -8,7 +8,7 @@ import * as turmaModel from "@/models/turma";
 export const metadata: Metadata = {
   title: "Curso de Dry Needling — São Carlos · 27 e 28 de Fevereiro",
   description:
-    "20 horas presenciais de Dry Needling com Matheus Fernandes, para estudantes e fisioterapeutas. Prática baseada em evidência, pontos-gatilho e raciocínio clínico. R$650 em 3 parcelas. Turma de 8 vagas, São Carlos/SP.",
+    "30 horas de Dry Needling (20h no fim de semana + 10h de prática supervisionada) com Matheus Fernandes, para estudantes e fisioterapeutas. Prática baseada em evidência, pontos-gatilho e raciocínio clínico. R$650 em 3 parcelas. Turma de 8 vagas, São Carlos/SP.",
 };
 
 // Entrada do parcelado muda quando uma parcela vence.
@@ -57,7 +57,7 @@ export default function DryNeedlingPage() {
           <div className="lg:col-span-7">
             <div className="mb-10 inline-flex animate-[fadeUp_0.8s_ease_0.2s_both] items-center gap-3.5 text-[11px] font-semibold tracking-[0.3em] text-[#E89B3C] uppercase">
               <span className="h-px w-8 bg-[#E89B3C]" />
-              <span>Curso presencial · 20h</span>
+              <span>Curso presencial · 30h</span>
             </div>
             <h1
               className="mb-10 animate-[fadeUp_0.9s_ease_0.4s_both] text-[clamp(48px,8vw,112px)] leading-[0.95] tracking-tight text-[#1F4A33]"
@@ -126,7 +126,11 @@ export default function DryNeedlingPage() {
                   <br />
                   ambos os dias
                 </Info>
-                <Info label="Carga horária">20 horas</Info>
+                <Info label="Carga horária">
+                  30 horas
+                  <br />
+                  20h no fim de semana + 10h de prática supervisionada com o Matheus
+                </Info>
                 <Info label="Vagas">{turma.vagas} vagas</Info>
                 <div className="col-span-2">
                   <Info label="Para quem">
@@ -296,7 +300,7 @@ export default function DryNeedlingPage() {
                   {(turmaModel.proximaParcela(turma, 0)?.valorCents ?? valor * 100) / 100}
                 </div>
                 <div className="mt-3 text-[13px] text-[#FAF7F1]/70">
-                  Total R$ {valor} · 20h de curso
+                  Total R$ {valor} · 30h de curso
                 </div>
                 <a
                   href={INSCRICAO_URL}
