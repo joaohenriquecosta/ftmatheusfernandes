@@ -52,6 +52,13 @@ export async function POST(
   const erro = (codigo: string) =>
     NextResponse.redirect(new URL(`${pagina}?erro=${codigo}`, req.url), 303);
 
+  // Turma que fecha ao lotar: conta pagos + links abertos na última hora.
+  // Ainda pode passar de 1–2 se alguém pagar um link com mais de 1h;
+  // conferir em /admin/inscricoes.
+  if (turma.fechaAoLotar && (await orderModel.vagasOcupadas(`turma:${slug}`)) >= turma.vagas) {
+    return erro("esgotado");
+  }
+
   // Página intermediária (/turmas/[slug]/inscricao) manda nome/email/whats.
   // Botões antigos sem form continuam funcionando (campos vazios).
   const form = await req.formData().catch(() => null);
@@ -78,9 +85,9 @@ export async function POST(
   let registro: string | undefined;
   if (turma.exigeRegistro) {
     if (!form) return erro("registro");
-    const r = lerRegistro(field);
+    const r = lerRegistro(field, turma.qualquerAno);
     if (!r) return erro("registro");
-    if (field("autorizo") !== "sim") return erro("autorizo");
+    if (turma.autorizaImagem && field("autorizo") !== "sim") return erro("autorizo");
     categoria = r.categoria;
     registro = r.registro;
   }
@@ -93,19 +100,39 @@ export async function POST(
   if (cupomCode && !cupom) {
     return erro("cupom");
   }
-  const amountCents = cupom?.valorCents ?? valorCents;
+  // Parcelamento próprio: entrada agora, resto pelo link do e-mail. Cupom e
+  // código de indicação valem só no pagamento integral.
+  const parcela =
+    turma.parcelas && field("pagamento") === "parcelado"
+      ? turmaModel.proximaParcela(turma, 0)
+      : null;
+  if (parcela && cupom) {
+    return erro("cupom_parcelado");
+  }
+  const amountCents = parcela?.valorCents ?? cupom?.valorCents ?? valorCents;
   const sinal = !!cupom?.balanceDueAt;
   const description = `${turma.nome} · ${lote.nome}${
     categoria ? ` · ${categoria === "estudante" ? "estudante" : "profissional"}` : ""
-  }${sinal ? " · 50% (sinal)" : cupom ? ` · cupom ${cupom.code}` : ""}`;
+  }${
+    parcela
+      ? ` · parcela ${parcela.numero}/${parcela.total}`
+      : sinal
+        ? " · 50% (sinal)"
+        : cupom?.indicacao
+          ? ` · indicação ${cupom.code}`
+          : cupom
+            ? ` · cupom ${cupom.code}`
+            : ""
+  }`;
+  const ultimaParcela = turma.parcelas?.at(-1)?.ate;
 
   const order = await orderModel.create({
     amountCents,
     description,
     context: `turma:${slug}`,
     coupon: cupom?.code,
-    fullAmountCents: sinal ? valorCents : undefined,
-    balanceDueAt: cupom?.balanceDueAt,
+    fullAmountCents: sinal || parcela ? valorCents : undefined,
+    balanceDueAt: parcela ? ultimaParcela : cupom?.balanceDueAt,
     customerName: customer.name,
     customerEmail: customer.email,
     customerPhone: customer.phone,
@@ -136,14 +163,18 @@ const ANOS: Record<string, string> = {
   penultimo: "penúltimo ano",
   ultimo: "último ano",
 };
+/** Só em turmas com `qualquerAno`. */
+const ANO_ANTERIOR = "1º ao 3º ano";
 
 function lerRegistro(
   field: (k: string) => string | undefined,
+  qualquerAno?: boolean,
 ): { categoria: turmaModel.Categoria; registro: string } | null {
   const categoria = field("categoria");
   if (categoria === "estudante") {
     const instituicao = field("instituicao");
-    const ano = ANOS[field("ano") ?? ""];
+    const a = field("ano") ?? "";
+    const ano = ANOS[a] ?? (qualquerAno && a === "anterior" ? ANO_ANTERIOR : undefined);
     const matricula = field("matricula");
     if (!instituicao || !ano || !matricula || !/\d/.test(matricula)) return null;
     return {

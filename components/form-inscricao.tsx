@@ -10,7 +10,9 @@ const ERROS: Record<string, string> = {
   whatsapp: "Confira o WhatsApp: celular com DDD e o 9 na frente.",
   registro: "Confira a matrícula (estudante) ou o CREFITO (fisioterapeuta).",
   autorizo: "É preciso autorizar o uso de imagem nas gravações para participar.",
-  cupom: "Cupom inválido ou expirado.",
+  cupom: "Cupom ou código inválido ou expirado.",
+  cupom_parcelado: "Cupom e código de indicação valem só no pagamento à vista.",
+  esgotado: "As vagas desta turma esgotaram. Fale com a gente no WhatsApp para entrar na lista de espera.",
 };
 
 export function FormInscricao(props: {
@@ -22,14 +24,28 @@ export function FormInscricao(props: {
   lote: string;
   valorEstudante: string;
   valorProfissional: string;
+  /** Aceita estudante de qualquer ano (padrão: penúltimo e último). */
+  qualquerAno?: boolean;
+  /** Pede autorização de uso de imagem nas gravações. */
+  autorizaImagem?: boolean;
+  /** Parcelamento próprio: [valor, prazo] já formatados; a 1ª é paga agora. */
+  parcelas?: { valor: string; ate: string }[];
+  /** Valor pago agora no parcelado (1ª + vencidas). */
+  entrada?: string;
 }) {
   const [categoria, setCategoria] = useState<"estudante" | "profissional" | "">("");
-  const valor =
-    categoria === "estudante"
+  const [pagamento, setPagamento] = useState<"avista" | "parcelado">(
+    props.parcelas ? "parcelado" : "avista",
+  );
+  const precoUnico = props.valorEstudante === props.valorProfissional;
+  const valor = precoUnico
+    ? props.valorProfissional
+    : categoria === "estudante"
       ? props.valorEstudante
       : categoria === "profissional"
         ? props.valorProfissional
         : `${props.valorEstudante} a ${props.valorProfissional}`;
+  const preco = (v: string) => (precoUnico ? "" : ` · ${v}`);
   const msg = props.erro ? ERROS[props.erro] : undefined;
 
   return (
@@ -68,8 +84,14 @@ export function FormInscricao(props: {
           <div className="grid gap-2">
             {(
               [
-                ["estudante", `Estudante · ${props.valorEstudante}`, "Penúltimo ou último ano de Fisioterapia"],
-                ["profissional", `Fisioterapeuta · ${props.valorProfissional}`, "Formado, com CREFITO"],
+                [
+                  "estudante",
+                  `Estudante${preco(props.valorEstudante)}`,
+                  props.qualquerAno
+                    ? "Matriculado em Fisioterapia"
+                    : "Penúltimo ou último ano de Fisioterapia",
+                ],
+                ["profissional", `Fisioterapeuta${preco(props.valorProfissional)}`, "Formado, com CREFITO"],
               ] as const
             ).map(([v, t, d]) => (
               <label
@@ -104,6 +126,12 @@ export function FormInscricao(props: {
                 Ano do curso
               </legend>
               <div className="flex flex-wrap gap-x-8 gap-y-2 text-[15px] text-[#1F4A33]">
+                {props.qualquerAno && (
+                  <label className="inline-flex min-h-11 items-center gap-3">
+                    <input type="radio" name="ano" value="anterior" required className="h-4 w-4 accent-[#1F4A33]" />
+                    1º ao 3º ano
+                  </label>
+                )}
                 <label className="inline-flex min-h-11 items-center gap-3">
                   <input type="radio" name="ano" value="penultimo" required className="h-4 w-4 accent-[#1F4A33]" />
                   Penúltimo ano
@@ -121,6 +149,10 @@ export function FormInscricao(props: {
               pattern=".*\\d.*"
               title="Informe o número de matrícula"
             />
+            <p className="-mt-3 text-[12px] leading-[1.55] text-[#4A524C]">
+              O certificado de estudante só tem validade depois que você
+              concluir a graduação.
+            </p>
           </>
         )}
         {categoria === "profissional" && (
@@ -134,15 +166,70 @@ export function FormInscricao(props: {
           />
         )}
 
-        <Field label="Cupom (opcional)" name="cupom" required={false} autoComplete="off" />
+        {props.parcelas && (
+          <fieldset>
+            <legend className="mb-3 block text-[10px] font-semibold tracking-[0.28em] text-[#1F4A33] uppercase">
+              Pagamento
+            </legend>
+            <div className="grid gap-2">
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 border border-[#1F4A33]/20 px-4 py-3 has-checked:border-[#1F4A33] has-checked:bg-[#FAF7F1]">
+                <input
+                  type="radio"
+                  name="pagamento"
+                  value="parcelado"
+                  checked={pagamento === "parcelado"}
+                  onChange={() => setPagamento("parcelado")}
+                  className="mt-1 h-4 w-4 accent-[#1F4A33]"
+                />
+                <span>
+                  <span className="block text-[16px] text-[#1F4A33]" style={{ fontFamily: FRAUNCES }}>
+                    Em {props.parcelas.length} parcelas · {props.entrada} agora
+                  </span>
+                  <span className="block text-[12px] leading-[1.6] text-[#4A524C]">
+                    {props.parcelas.map((p) => `${p.valor} até ${p.ate}`).join(" · ")}.
+                    As próximas você paga pelo link que chega no seu e-mail.
+                  </span>
+                </span>
+              </label>
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 border border-[#1F4A33]/20 px-4 py-3 has-checked:border-[#1F4A33] has-checked:bg-[#FAF7F1]">
+                <input
+                  type="radio"
+                  name="pagamento"
+                  value="avista"
+                  checked={pagamento === "avista"}
+                  onChange={() => setPagamento("avista")}
+                  className="mt-1 h-4 w-4 accent-[#1F4A33]"
+                />
+                <span>
+                  <span className="block text-[16px] text-[#1F4A33]" style={{ fontFamily: FRAUNCES }}>
+                    À vista · {valor}
+                  </span>
+                  <span className="block text-[12px] text-[#4A524C]">Pix ou cartão (a InfinitePay parcela no cartão)</span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        )}
 
-        <label className="flex items-start gap-3 text-[13px] leading-[1.55] text-[#4A524C]">
-          <input type="checkbox" name="autorizo" value="sim" required className="mt-1 h-4 w-4 shrink-0 accent-[#1F4A33]" />
-          <span>
-            Autorizo o uso da minha imagem e voz nas gravações do curso, para
-            fins educacionais e de divulgação do Matheus Fernandes.
-          </span>
-        </label>
+        {pagamento === "avista" && (
+          <Field
+            label="Cupom ou código de indicação (opcional)"
+            name="cupom"
+            required={false}
+            autoComplete="off"
+            autoCapitalize="characters"
+          />
+        )}
+
+        {props.autorizaImagem && (
+          <label className="flex items-start gap-3 text-[13px] leading-[1.55] text-[#4A524C]">
+            <input type="checkbox" name="autorizo" value="sim" required className="mt-1 h-4 w-4 shrink-0 accent-[#1F4A33]" />
+            <span>
+              Autorizo o uso da minha imagem e voz nas gravações do curso, para
+              fins educacionais e de divulgação do Matheus Fernandes.
+            </span>
+          </label>
+        )}
       </div>
 
       <button

@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 
 import * as lista from "@/models/lista";
 import * as order from "@/models/order";
+import * as turmaModel from "@/models/turma";
+import { CASHBACK_INDICACAO_CENTS } from "@/models/turma";
 
 export const metadata: Metadata = {
   title: "Inscrições",
@@ -33,8 +35,28 @@ export default async function InscricoesPage({
   const inscritos = paid.filter((o) => !o.parentId).length;
   const brl = (c: number) =>
     (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  // Cashback de indicação: pedidos pagos com descrição "· indicação XXXX".
+  const indicacoes = new Map<string, string[]>();
+  for (const o of paid) {
+    const m = o.description.match(/· indicação (\w+)/);
+    if (m) indicacoes.set(m[1], [...(indicacoes.get(m[1]) ?? []), o.customerName ?? o.id.slice(0, 8)]);
+  }
   const dt = (iso?: string) =>
     iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—";
+  // Parcelas/restante pagos por pedido-pai.
+  const filhos = new Map<string, number>();
+  for (const o of paid) if (o.parentId) filhos.set(o.parentId, (filhos.get(o.parentId) ?? 0) + o.amountCents);
+  const saldo = (o: order.Order) => {
+    const cents = order.balanceCents(o, filhos.get(o.id) ?? 0);
+    if (!cents) return "—";
+    const t = o.context?.startsWith("turma:") ? turmaModel.get(o.context.slice(6)) : undefined;
+    const prox = o.description.includes(" · parcela ") && t
+      ? turmaModel.proximaParcela(t, o.amountCents + (filhos.get(o.id) ?? 0))
+      : null;
+    return prox
+      ? `${brl(cents)} · próx. ${brl(Math.min(prox.valorCents, cents))} até ${dt(prox.ate).split(",")[0]}`
+      : `${brl(cents)} até ${dt(o.balanceDueAt).split(",")[0]}`;
+  };
 
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-12 font-mono text-[12px] text-[#1A1F1B]">
@@ -45,6 +67,19 @@ export default async function InscricoesPage({
         {rows.length} cliques · {inscritos} pagos ·{" "}
         {brl(paid.reduce((s, o) => s + (o.paidAmountCents ?? 0), 0))}
       </p>
+      {indicacoes.size > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-2 text-[16px] text-[#1F4A33]">Cashback de indicação</h2>
+          <ul className="space-y-1">
+            {[...indicacoes].map(([codigo, nomes]) => (
+              <li key={codigo}>
+                <b>{codigo}</b> · {nomes.length} indicado(s) pago(s) ·{" "}
+                <b>{brl(nomes.length * CASHBACK_INDICACAO_CENTS)}</b> a devolver ({nomes.join(", ")})
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left">
           <thead>
@@ -59,16 +94,19 @@ export default async function InscricoesPage({
               <tr key={o.id} className="border-b border-[#1F4A33]/10 align-top">
                 <td className="py-2 pr-4 whitespace-nowrap">{dt(o.createdAt)}</td>
                 <td className={`py-2 pr-4 font-semibold ${o.status === "paid" ? "text-green-700" : "text-[#E89B3C]"}`}>
-                  {o.parentId ? `${o.status} · restante` : o.status}
+                  {o.parentId ? `${o.status} · ${o.description.match(/parcela \d+\/\d+/)?.[0] ?? "restante"}` : o.status}
                 </td>
                 <td className="py-2 pr-4">{o.customerName ?? "—"}</td>
                 <td className="py-2 pr-4">{o.customerEmail ?? "—"}</td>
                 <td className="py-2 pr-4 whitespace-nowrap">{o.customerPhone ?? "—"}</td>
                 <td className="py-2 pr-4 whitespace-nowrap">{brl(o.paidAmountCents ?? o.amountCents)}</td>
-                <td className={`py-2 pr-4 whitespace-nowrap ${order.balanceCents(o) ? "font-semibold text-red-700" : ""}`}>
-                  {order.balanceCents(o)
-                    ? `${brl(order.balanceCents(o))} até ${dt(o.balanceDueAt).split(",")[0]}`
-                    : "—"}
+                <td className={`py-2 pr-4 whitespace-nowrap ${saldo(o) !== "—" ? "font-semibold text-red-700" : ""}`}>
+                  {saldo(o)}
+                  {saldo(o) !== "—" && (
+                    <div className="text-[10px] font-normal text-[#4A524C] select-all">
+                      /api/pedidos/{o.id}/saldo
+                    </div>
+                  )}
                 </td>
                 <td className="py-2 pr-4">{o.paymentMethod ?? "—"}</td>
                 <td className="py-2 pr-4 whitespace-nowrap">{dt(o.paidAt)}</td>

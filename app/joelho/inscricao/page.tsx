@@ -3,9 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { DevCredit } from "@/components/dev-credit";
+import { FormInscricao } from "@/components/form-inscricao";
 import * as turmaModel from "@/models/turma";
-
-import { FormInscricao } from "./form";
 
 export const metadata: Metadata = {
   title: "Inscrição — Curso Joelho no Esporte · São Carlos",
@@ -61,6 +60,8 @@ export default async function InscricaoJoelhoPage({
               lote={lote.nome}
               valorEstudante={brl(turmaModel.valorDoLote(lote, "estudante"))}
               valorProfissional={brl(turmaModel.valorDoLote(lote, "profissional"))}
+              qualquerAno={turma.qualquerAno}
+              autorizaImagem={turma.autorizaImagem}
             />
           </div>
         </div>

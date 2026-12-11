@@ -31,7 +31,21 @@ export type Turma = {
   exigeRegistro?: boolean;
   /** Página do formulário de inscrição (padrão: /turmas/<slug>/inscricao). */
   paginaInscricao?: string;
+  /** Aceita estudante de qualquer ano (padrão: só penúltimo e último ano). */
+  qualquerAno?: boolean;
+  /** Fecha o checkout quando as vagas acabam (pagos + pendentes da última hora). */
+  fechaAoLotar?: boolean;
+  /** Exige autorizar uso de imagem/voz nas gravações (curso gravado). */
+  autorizaImagem?: boolean;
+  /**
+   * Parcelamento próprio (Pix/cartão por parcela, sem juros). A soma deve dar
+   * o valor do lote. Na inscrição paga a 1ª + as já vencidas; o resto pelo
+   * link "pagar próxima parcela" (/api/pedidos/<id>/saldo).
+   */
+  parcelas?: Parcela[];
 };
+
+export type Parcela = { valorCents: number; ate: string };
 
 const TURMAS: Record<string, Turma> = {
   "sao-carlos": {
@@ -97,8 +111,10 @@ const TURMAS: Record<string, Turma> = {
       },
     ],
   },
+  // Turma de novembro/2026 (encerrada). Mantida para os pedidos e e-mails antigos.
   "dry-needling": {
     slug: "dry-needling",
+    ativa: false,
     nome: "Curso de Dry Needling — São Carlos",
     cidade: "São Carlos",
     uf: "SP",
@@ -115,8 +131,37 @@ const TURMAS: Record<string, Turma> = {
       },
     ],
   },
+  "dry-needling-2027": {
+    slug: "dry-needling-2027",
+    nome: "Curso de Dry Needling — São Carlos",
+    cidade: "São Carlos",
+    uf: "SP",
+    local: "Clínica Aviven · Centro",
+    datas: "27 e 28 de Fevereiro de 2027",
+    cargaHoraria: "20h",
+    vagas: 8, // limite do espaço atual
+    fechaAoLotar: true,
+    exigeRegistro: true,
+    qualquerAno: true,
+    paginaInscricao: "/turmas/dry-needling/inscricao",
+    lotes: [
+      {
+        nome: "Inscrição",
+        prazo: "até o início do curso",
+        valorCents: 65000,
+        endsAt: "2027-02-27T08:00:00-03:00",
+      },
+    ],
+    // R$650 em 3x (decidido em 2026-12-11).
+    parcelas: [
+      { valorCents: 22500, ate: "2026-12-27T23:59:59-03:00" },
+      { valorCents: 22500, ate: "2027-01-27T23:59:59-03:00" },
+      { valorCents: 20000, ate: "2027-02-27T08:00:00-03:00" },
+    ],
+  },
   joelho: {
     slug: "joelho",
+    autorizaImagem: true,
     nome: "Curso Joelho no Esporte — São Carlos",
     cidade: "São Carlos",
     uf: "SP",
@@ -176,12 +221,41 @@ export function getLoteVigente(turma: Turma, now: Date = new Date()): Lote | und
   return turma.lotes.find((l) => new Date(l.endsAt).getTime() > ts);
 }
 
+const acumulado = (p: Parcela[], i: number) =>
+  p.slice(0, i + 1).reduce((s, x) => s + x.valorCents, 0);
+
+/**
+ * Próxima cobrança de quem já pagou `pagoCents`: tudo o que já venceu ou, se
+ * nada venceu, a próxima parcela. `null` = quitado (ou turma sem parcelas).
+ * Na inscrição (`pagoCents` = 0) dá a entrada: 1ª parcela + as já vencidas.
+ */
+export function proximaParcela(
+  turma: Turma,
+  pagoCents: number,
+  now: Date = new Date(),
+): { valorCents: number; ate: string; numero: number; total: number } | null {
+  const p = turma.parcelas ?? [];
+  const k = p.findIndex((_, i) => acumulado(p, i) > pagoCents);
+  if (k < 0) return null;
+  const ultimaVencida = p.findLastIndex((x) => new Date(x.ate).getTime() < now.getTime());
+  const fim = Math.max(k, Math.min(ultimaVencida, p.length - 1));
+  return {
+    valorCents: acumulado(p, fim) - pagoCents,
+    ate: p[fim].ate,
+    numero: fim + 1,
+    total: p.length,
+  };
+}
+
 // Cupons (secretos, não divulgados na página).
 // - METADE: paga 50% agora (até 31/10), saldo até o início do curso.
 // - INDICACAO: R$100 de desconto (Dry Needling: R$500 → R$400), pagamento integral.
 //   Para quem fez o trabalho de indicação; vale até o início do curso.
 // - EXALUNO: R$50 de desconto no curso de joelho para quem já fez curso ou mentoria
 //   com o Matheus (conferência manual na lista de inscritos).
+// - Códigos de indicação (CODIGOS_INDICACAO, abaixo): não dão desconto a quem
+//   compra; servem para saber quem indicou. Quem indicou recebe o cashback
+//   por fora (Pix), conferido em /admin/inscricoes.
 type RegraCupom = {
   ate?: string;
   /** Restringe a turmas específicas; ausente = qualquer turma. */
@@ -195,7 +269,33 @@ const CUPONS: Record<string, RegraCupom> = {
 };
 
 /** balanceDueAt presente = pedido é sinal e falta saldo. */
-export type Cupom = { code: string; valorCents: number; balanceDueAt?: string };
+export type Cupom = {
+  code: string;
+  valorCents: number;
+  balanceDueAt?: string;
+  /** Código de indicação: valor integral, gera cashback para quem indicou. */
+  indicacao?: true;
+};
+
+/**
+ * Códigos pessoais de indicação (4 caracteres, ex.: TN5T), só para pessoas
+ * escolhidas pelos sócios. Quem usa paga o valor integral; quem indicou ganha
+ * o cashback. Este repo é público: aqui só o código, nunca o nome da pessoa
+ * (a relação código → pessoa fica no repo privado ftmatheus-gestao).
+ * Gerar código novo: `node scripts/codigo-indicacao.mjs`.
+ */
+const CODIGOS_INDICACAO: Record<string, { turmas: string[] }> = {};
+
+export const CASHBACK_INDICACAO_CENTS = 5000;
+
+export function codigoIndicacao(
+  turma: Turma,
+  code: string,
+  codigos: Record<string, { turmas: string[] }> = CODIGOS_INDICACAO,
+): string | null {
+  const c = code.trim().toUpperCase();
+  return codigos[c]?.turmas.includes(turma.slug) ? c : null;
+}
 
 /** Retorna o valor a cobrar com o cupom, ou null se inválido/expirado. */
 export function aplicarCupom(
@@ -205,6 +305,7 @@ export function aplicarCupom(
   now: Date = new Date(),
 ): Cupom | null {
   const c = code.trim().toUpperCase();
+  if (codigoIndicacao(turma, c)) return { code: c, valorCents: lote.valorCents, indicacao: true };
   const regra = CUPONS[c];
   if (!regra) return null;
   if (regra.ate && now.getTime() > new Date(regra.ate).getTime()) return null;
