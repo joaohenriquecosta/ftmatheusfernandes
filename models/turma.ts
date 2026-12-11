@@ -120,7 +120,7 @@ const TURMAS: Record<string, Turma> = {
     uf: "SP",
     local: "Clínica Aviven · Centro",
     datas: "14 e 15 de Novembro de 2026",
-    cargaHoraria: "20h",
+    cargaHoraria: "30h", // 20h presenciais + 10h de prática supervisionada
     vagas: 0, // vagas limitadas, número não divulgado
     lotes: [
       {

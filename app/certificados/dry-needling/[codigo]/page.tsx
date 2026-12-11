@@ -114,8 +114,8 @@ export default async function CertificadoPage({ params }: Props) {
           {c.nome}
         </h1>
         <p className="mt-4 max-w-[640px] text-[17px] leading-[1.6] text-[#4A524C]">
-          concluiu o <strong className="font-semibold text-[#1F4A33]">{CURSO}</strong>, com carga horária de 20
-          horas presenciais, ministrado por Matheus Fernandes.
+          concluiu o <strong className="font-semibold text-[#1F4A33]">{CURSO}</strong>, com carga horária de 30
+          horas (20h presenciais + 10h de prática supervisionada), ministrado por Matheus Fernandes.
         </p>
 
         <div className="mt-10 flex flex-wrap gap-3">
