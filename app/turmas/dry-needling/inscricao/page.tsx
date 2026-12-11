@@ -28,6 +28,8 @@ export default async function InscricaoPage({
     turma.fechaAoLotar &&
     (await orderModel.vagasOcupadas(`turma:${SLUG}`)) >= turma.vagas;
 
+  const dia = (iso: string) =>
+    new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
   const brl = (c: number) =>
     (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -79,6 +81,11 @@ export default async function InscricaoPage({
                 )}
                 qualquerAno={turma.qualquerAno}
                 autorizaImagem={turma.autorizaImagem}
+                parcelas={turma.parcelas?.map((p) => ({
+                  valor: brl(p.valorCents),
+                  ate: dia(p.ate),
+                }))}
+                entrada={brl(turmaModel.proximaParcela(turma, 0)?.valorCents ?? 0)}
               />
             )}
           </div>

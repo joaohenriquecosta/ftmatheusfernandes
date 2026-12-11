@@ -182,11 +182,36 @@ export async function vagasOcupadas(context: string, now: Date = new Date()): Pr
   ).length;
 }
 
-/** Saldo devedor em centavos (0 = quitado / sem sinal). */
-export function balanceCents(o: Order): number {
+/**
+ * Saldo devedor em centavos (0 = quitado / sem sinal). `filhosPagos` = soma dos
+ * pedidos-filho já pagos (parcelamento: várias parcelas por pedido).
+ */
+export function balanceCents(o: Order, filhosPagos = 0): number {
   // Só quem pagou o sinal deve saldo. amountCents (não paidAmountCents, que inclui juros).
   if (!o.fullAmountCents || o.status !== "paid" || o.balancePaidAt) return 0;
-  return Math.max(0, o.fullAmountCents - o.amountCents);
+  return Math.max(0, o.fullAmountCents - o.amountCents - filhosPagos);
+}
+
+/** Soma dos pedidos-filho pagos de um pedido (parcelas/restante). */
+export async function filhosPagos(parentId: string): Promise<number> {
+  if (!sql) {
+    return [...mem.values()]
+      .filter((o) => o.parentId === parentId && o.status === "paid")
+      .reduce((s, o) => s + o.amountCents, 0);
+  }
+  await ensureSchema();
+  const rows = (await sql`SELECT COALESCE(SUM(amount_cents), 0)::int AS total
+    FROM orders WHERE parent_id = ${parentId} AND status = 'paid'`) as { total: number }[];
+  return rows[0]?.total ?? 0;
+}
+
+/** Total pago (entrada + parcelas) e saldo de um pedido. */
+export async function situacao(o: Order): Promise<{ pagoCents: number; saldoCents: number }> {
+  const filhos = await filhosPagos(o.id);
+  return {
+    pagoCents: o.status === "paid" ? o.amountCents + filhos : 0,
+    saldoCents: balanceCents(o, filhos),
+  };
 }
 
 export async function attachProviderSlug(
@@ -227,7 +252,7 @@ export async function markPaid(
       receiptUrl: input.receiptUrl,
     });
     const parent = o.parentId && mem.get(o.parentId);
-    if (parent) parent.balancePaidAt = paidAt;
+    if (parent && !(await situacao(parent)).saldoCents) parent.balancePaidAt = paidAt;
     return o;
   }
   const rows = (await sql`UPDATE orders SET status = 'paid', paid_at = ${paidAt},
@@ -235,8 +260,10 @@ export async function markPaid(
       payment_method = ${input.method ?? null}, receipt_url = ${input.receiptUrl ?? null}
     WHERE id = ${id} AND status <> 'paid' RETURNING *`) as Row[];
   const o = rows[0] ? fromRow(rows[0]) : undefined;
-  if (o?.parentId) {
-    await sql`UPDATE orders SET balance_paid_at = ${paidAt} WHERE id = ${o.parentId}`;
+  // Quitado só quando as parcelas pagas cobrem o valor cheio.
+  const parent = o?.parentId ? await get(o.parentId) : undefined;
+  if (parent && !(await situacao(parent)).saldoCents) {
+    await sql`UPDATE orders SET balance_paid_at = ${paidAt} WHERE id = ${parent.id}`;
   }
   return o;
 }

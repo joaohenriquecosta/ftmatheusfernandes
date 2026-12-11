@@ -2,9 +2,12 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import * as orderModel from "@/models/order";
 import * as paymentModel from "@/models/payment";
+import * as turmaModel from "@/models/turma";
 
-// Link do e-mail "pagar o restante". O id do pedido (UUID) é o token: só quem
-// recebeu o e-mail tem. Gera um pedido-filho com o saldo e manda pra InfinitePay.
+// Link do e-mail "pagar o restante" / "pagar próxima parcela". O id do pedido
+// (UUID) é o token: só quem recebeu o e-mail tem. Gera um pedido-filho e manda
+// pra InfinitePay. Pedido parcelado cobra a próxima parcela (mais as vencidas);
+// `?tudo=1` quita o saldo inteiro.
 export async function GET(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
@@ -15,14 +18,27 @@ export async function GET(
     return NextResponse.json({ error: "order_not_found" }, { status: 404 });
   }
 
-  const saldo = orderModel.balanceCents(parent);
-  if (!saldo) {
+  const { pagoCents, saldoCents } = await orderModel.situacao(parent);
+  if (!saldoCents) {
     return NextResponse.redirect(new URL(`/inscricao/${id}/sucesso`, req.url), 303);
   }
 
-  const description = `${parent.description.replace(" · 50% (sinal)", "")} · restante`;
+  const base = parent.description
+    .replace(" · 50% (sinal)", "")
+    .replace(/ · parcela \d+\/\d+$/, "");
+  const turma = parent.description.includes(" · parcela ") && parent.context?.startsWith("turma:")
+    ? turmaModel.get(parent.context.slice(6))
+    : undefined;
+  const parcela = turma && !req.nextUrl.searchParams.has("tudo")
+    ? turmaModel.proximaParcela(turma, pagoCents)
+    : null;
+  const amountCents = parcela ? Math.min(parcela.valorCents, saldoCents) : saldoCents;
+  const description = parcela
+    ? `${base} · parcela ${parcela.numero}/${parcela.total}`
+    : `${base} · restante`;
+
   const child = await orderModel.create({
-    amountCents: saldo,
+    amountCents,
     description,
     context: parent.context,
     customerName: parent.customerName,
@@ -34,7 +50,7 @@ export async function GET(
   try {
     const link = await paymentModel.create({
       orderId: child.id,
-      amountCents: saldo,
+      amountCents,
       description,
       customer: {
         name: parent.customerName,

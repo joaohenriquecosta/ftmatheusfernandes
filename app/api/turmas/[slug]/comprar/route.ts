@@ -100,27 +100,39 @@ export async function POST(
   if (cupomCode && !cupom) {
     return erro("cupom");
   }
-  const amountCents = cupom?.valorCents ?? valorCents;
+  // Parcelamento próprio: entrada agora, resto pelo link do e-mail. Cupom e
+  // código de indicação valem só no pagamento integral.
+  const parcela =
+    turma.parcelas && field("pagamento") === "parcelado"
+      ? turmaModel.proximaParcela(turma, 0)
+      : null;
+  if (parcela && cupom) {
+    return erro("cupom_parcelado");
+  }
+  const amountCents = parcela?.valorCents ?? cupom?.valorCents ?? valorCents;
   const sinal = !!cupom?.balanceDueAt;
   const description = `${turma.nome} · ${lote.nome}${
     categoria ? ` · ${categoria === "estudante" ? "estudante" : "profissional"}` : ""
   }${
-    sinal
-      ? " · 50% (sinal)"
-      : cupom?.indicacao
-        ? ` · indicação ${cupom.code}`
-        : cupom
-          ? ` · cupom ${cupom.code}`
-          : ""
+    parcela
+      ? ` · parcela ${parcela.numero}/${parcela.total}`
+      : sinal
+        ? " · 50% (sinal)"
+        : cupom?.indicacao
+          ? ` · indicação ${cupom.code}`
+          : cupom
+            ? ` · cupom ${cupom.code}`
+            : ""
   }`;
+  const ultimaParcela = turma.parcelas?.at(-1)?.ate;
 
   const order = await orderModel.create({
     amountCents,
     description,
     context: `turma:${slug}`,
     coupon: cupom?.code,
-    fullAmountCents: sinal ? valorCents : undefined,
-    balanceDueAt: cupom?.balanceDueAt,
+    fullAmountCents: sinal || parcela ? valorCents : undefined,
+    balanceDueAt: parcela ? ultimaParcela : cupom?.balanceDueAt,
     customerName: customer.name,
     customerEmail: customer.email,
     customerPhone: customer.phone,

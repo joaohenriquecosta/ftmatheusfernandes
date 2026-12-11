@@ -37,7 +37,15 @@ export type Turma = {
   fechaAoLotar?: boolean;
   /** Exige autorizar uso de imagem/voz nas gravações (curso gravado). */
   autorizaImagem?: boolean;
+  /**
+   * Parcelamento próprio (Pix/cartão por parcela, sem juros). A soma deve dar
+   * o valor do lote. Na inscrição paga a 1ª + as já vencidas; o resto pelo
+   * link "pagar próxima parcela" (/api/pedidos/<id>/saldo).
+   */
+  parcelas?: Parcela[];
 };
+
+export type Parcela = { valorCents: number; ate: string };
 
 const TURMAS: Record<string, Turma> = {
   "sao-carlos": {
@@ -144,6 +152,12 @@ const TURMAS: Record<string, Turma> = {
         endsAt: "2027-02-27T08:00:00-03:00",
       },
     ],
+    // R$650 em 3x (decidido em 2026-12-11).
+    parcelas: [
+      { valorCents: 22500, ate: "2026-12-27T23:59:59-03:00" },
+      { valorCents: 22500, ate: "2027-01-27T23:59:59-03:00" },
+      { valorCents: 20000, ate: "2027-02-27T08:00:00-03:00" },
+    ],
   },
   joelho: {
     slug: "joelho",
@@ -205,6 +219,32 @@ export function valorDoLote(lote: Lote, categoria?: Categoria): number {
 export function getLoteVigente(turma: Turma, now: Date = new Date()): Lote | undefined {
   const ts = now.getTime();
   return turma.lotes.find((l) => new Date(l.endsAt).getTime() > ts);
+}
+
+const acumulado = (p: Parcela[], i: number) =>
+  p.slice(0, i + 1).reduce((s, x) => s + x.valorCents, 0);
+
+/**
+ * Próxima cobrança de quem já pagou `pagoCents`: tudo o que já venceu ou, se
+ * nada venceu, a próxima parcela. `null` = quitado (ou turma sem parcelas).
+ * Na inscrição (`pagoCents` = 0) dá a entrada: 1ª parcela + as já vencidas.
+ */
+export function proximaParcela(
+  turma: Turma,
+  pagoCents: number,
+  now: Date = new Date(),
+): { valorCents: number; ate: string; numero: number; total: number } | null {
+  const p = turma.parcelas ?? [];
+  const k = p.findIndex((_, i) => acumulado(p, i) > pagoCents);
+  if (k < 0) return null;
+  const ultimaVencida = p.findLastIndex((x) => new Date(x.ate).getTime() < now.getTime());
+  const fim = Math.max(k, Math.min(ultimaVencida, p.length - 1));
+  return {
+    valorCents: acumulado(p, fim) - pagoCents,
+    ate: p[fim].ate,
+    numero: fim + 1,
+    total: p.length,
+  };
 }
 
 // Cupons (secretos, não divulgados na página).

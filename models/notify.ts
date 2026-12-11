@@ -67,19 +67,36 @@ export async function customerPaid(o: Order): Promise<void> {
       : undefined;
     const curso = t?.nome ?? o.description.split(" · ")[0];
     const nome = esc(o.customerName?.split(" ")[0] ?? "");
-    const saldo = order.balanceCents(o);
     const dia = (iso?: string) =>
       iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "";
 
+    // Pedido de inscrição (pai): o próprio o. Parcela/restante: o pai.
+    const pai = o.parentId ? await order.get(o.parentId) : o;
+    const { pagoCents, saldoCents: saldo } = pai
+      ? await order.situacao(pai)
+      : { pagoCents: 0, saldoCents: 0 };
+    const parcelado = !!pai?.description.includes(" · parcela ");
+    const prox = parcelado && t ? turmaModel.proximaParcela(t, pagoCents) : null;
+    const caixaSaldo = saldo && pai
+      ? `<div style="border:1px solid #E89B3C;padding:16px;margin:20px 0">
+          <p style="margin:0 0 12px">${
+            prox
+              ? `Próxima parcela: <strong>${brl(Math.min(prox.valorCents, saldo))}</strong> até <strong>${dia(prox.ate)}</strong>. Falta ${brl(saldo)} no total.`
+              : `Você usou o cupom <strong>${esc(pai.coupon)}</strong> e pagou 50%. Falta <strong>${brl(saldo)}</strong>, a pagar até <strong>${dia(pai.balanceDueAt)}</strong>.`
+          }</p>
+          <a href="${resolveBaseUrl()}/api/pedidos/${pai.id}/saldo" style="display:inline-block;background:#E89B3C;color:#1F4A33;padding:12px 20px;font-weight:600;text-decoration:none;letter-spacing:.1em;text-transform:uppercase;font-size:13px">${prox ? "Pagar próxima parcela" : "Pagar restante"}</a>
+          ${prox ? `<p style="margin:12px 0 0;font-size:13px"><a href="${resolveBaseUrl()}/api/pedidos/${pai.id}/saldo?tudo=1" style="color:#1F4A33">Prefere quitar tudo agora (${brl(saldo)})?</a></p>` : ""}
+          <p style="margin:12px 0 0;font-size:12px;color:#4A524C">Pix ou cartão. Guarde este e-mail: o link vale até a quitação.</p>
+        </div>`
+      : "";
+
     const corpo = o.parentId
-      ? `<p>Recebemos o pagamento do restante (${brl(o.amountCents)}). Sua inscrição está <strong>quitada</strong>. Até o curso!</p>`
+      ? saldo
+        ? `<p>Recebemos o pagamento de ${brl(o.amountCents)}. Obrigado!</p>${caixaSaldo}`
+        : `<p>Recebemos o pagamento de ${brl(o.amountCents)}. Sua inscrição está <strong>quitada</strong>. Até o curso!</p>`
       : `<p>Sua inscrição no <strong>${esc(curso)}</strong> está confirmada. Recebemos ${brl(o.amountCents)}.</p>
         ${t ? `<p style="color:#4A524C">📅 ${esc(t.datas)}<br>📍 ${esc(t.local)} · ${esc(t.cidade)}/${esc(t.uf)}</p>` : ""}
-        ${saldo ? `<div style="border:1px solid #E89B3C;padding:16px;margin:20px 0">
-          <p style="margin:0 0 12px">Você usou o cupom <strong>${esc(o.coupon)}</strong> e pagou 50%. Falta <strong>${brl(saldo)}</strong>, a pagar até <strong>${dia(o.balanceDueAt)}</strong>.</p>
-          <a href="${resolveBaseUrl()}/api/pedidos/${o.id}/saldo" style="display:inline-block;background:#E89B3C;color:#1F4A33;padding:12px 20px;font-weight:600;text-decoration:none;letter-spacing:.1em;text-transform:uppercase;font-size:13px">Pagar restante</a>
-          <p style="margin:12px 0 0;font-size:12px;color:#4A524C">Pix ou cartão. Guarde este e-mail: o link vale até a quitação.</p>
-        </div>` : ""}
+        ${caixaSaldo}
         <p>Em breve você será adicionado ao grupo da turma no WhatsApp.</p>`;
 
     await new Resend(key).emails.send({
@@ -88,7 +105,7 @@ export async function customerPaid(o: Order): Promise<void> {
       replyTo: TO[0],
       subject: o.parentId
         ? `Pagamento recebido — ${curso}`
-        : `Inscrição confirmada — ${curso}${saldo ? " (falta o restante)" : ""}`,
+        : `Inscrição confirmada — ${curso}${saldo ? (parcelado ? " (1ª parcela paga)" : " (falta o restante)") : ""}`,
       html: `<div style="font-family:Inter,Arial,sans-serif;color:#1A1F1B;max-width:560px;margin:0 auto;padding:24px;line-height:1.55;font-size:15px">
         <div style="border-top:3px solid #1F4A33;padding-top:16px">
           <p style="font-size:18px">Olá${nome ? `, ${nome}` : ""}!</p>
