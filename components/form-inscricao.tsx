@@ -202,9 +202,9 @@ export function FormInscricao(props: {
                 />
                 <span>
                   <span className="block text-[16px] text-[#1F4A33]" style={{ fontFamily: FRAUNCES }}>
-                    À vista · {valor}
+                    Pix à vista ou cartão em até 12x · {valor}
                   </span>
-                  <span className="block text-[12px] text-[#4A524C]">Pix ou cartão (a InfinitePay parcela no cartão)</span>
+                  <span className="block text-[12px] text-[#4A524C]">No cartão, os juros da maquininha entram no valor das parcelas</span>
                 </span>
               </label>
             </div>
