@@ -105,7 +105,7 @@ export async function customerPaid(o: Order): Promise<void> {
       replyTo: TO[0],
       subject: o.parentId
         ? `Pagamento recebido — ${curso}`
-        : `Inscrição confirmada — ${curso}${saldo ? (parcelado ? " (1ª parcela paga)" : " (falta o restante)") : ""}`,
+        : `Inscrição confirmada — ${curso}${saldo ? (parcelado ? " (falta o restante das parcelas)" : " (falta o restante)") : ""}`,
       html: `<div style="font-family:Inter,Arial,sans-serif;color:#1A1F1B;max-width:560px;margin:0 auto;padding:24px;line-height:1.55;font-size:15px">
         <div style="border-top:3px solid #1F4A33;padding-top:16px">
           <p style="font-size:18px">Olá${nome ? `, ${nome}` : ""}!</p>
@@ -144,9 +144,17 @@ function html(
     )
     .join("");
 
+  // Saldo do pedido-pai somando as parcelas já pagas (all = pedidos da turma).
+  const pai = o.parentId ? all.find((x) => x.id === o.parentId) : o;
+  const falta = pai
+    ? order.balanceCents(
+        pai,
+        all.filter((x) => x.parentId === pai.id && x.status === "paid").reduce((s, x) => s + x.amountCents, 0),
+      )
+    : 0;
   const headline =
     kind === "paid"
-      ? `<strong style="color:#15803d">${esc(o.customerName)}</strong> pagou ${brl(o.paidAmountCents ?? o.amountCents)}${o.paymentMethod ? ` via ${esc(o.paymentMethod)}` : ""}.${order.balanceCents(o) ? ` <strong style="color:#b91c1c">Cupom ${esc(o.coupon)}: falta ${brl(order.balanceCents(o))}.</strong>` : ""}`
+      ? `<strong style="color:#15803d">${esc(o.customerName)}</strong> pagou ${brl(o.paidAmountCents ?? o.amountCents)}${o.paymentMethod ? ` via ${esc(o.paymentMethod)}` : ""}.${falta ? ` <strong style="color:#b91c1c">${o.coupon ? `Cupom ${esc(o.coupon)}: falta` : "Parcelado: falta"} ${brl(falta)}.</strong>` : ""}`
       : `<strong>${esc(o.customerName)}</strong> preencheu a inscrição e foi pro checkout (${brl(o.amountCents)}). Ainda não pagou.`;
 
   return `<div style="font-family:Inter,Arial,sans-serif;color:#1A1F1B;max-width:720px;margin:0 auto;padding:24px">
