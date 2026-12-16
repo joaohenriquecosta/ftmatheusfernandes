@@ -146,7 +146,7 @@ export function FormInscricao(props: {
               label="Número de matrícula"
               name="matricula"
               autoComplete="off"
-              pattern=".*\\d.*"
+              pattern={String.raw`.*\d.*`}
               title="Informe o número de matrícula"
             />
             <p className="-mt-3 text-[12px] leading-[1.55] text-[#4A524C]">
