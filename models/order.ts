@@ -174,12 +174,21 @@ export async function list(context?: string): Promise<Order[]> {
  */
 export async function vagasOcupadas(context: string, now: Date = new Date()): Promise<number> {
   const umaHoraAtras = now.getTime() - 60 * 60 * 1000;
-  return (await list(context)).filter(
-    (o) =>
-      !o.parentId &&
-      (o.status === "paid" ||
-        (o.status === "pending" && new Date(o.createdAt).getTime() > umaHoraAtras)),
-  ).length;
+  const inscricoes = (await list(context)).filter((o) => !o.parentId);
+  // Quem voltou do checkout e reenviou o form tem vários pendentes: conta uma
+  // pessoa só (por e-mail ou WhatsApp), e nenhuma se ela já pagou.
+  const quem = (o: Order) => [o.customerEmail?.toLowerCase(), o.customerPhone].filter(Boolean) as string[];
+  const pagos = inscricoes.filter((o) => o.status === "paid");
+  const vistos = new Set(pagos.flatMap(quem));
+  let pendentes = 0;
+  for (const o of inscricoes) {
+    if (o.status !== "pending" || new Date(o.createdAt).getTime() <= umaHoraAtras) continue;
+    const ids = quem(o);
+    if (ids.length && ids.some((k) => vistos.has(k))) continue;
+    ids.forEach((k) => vistos.add(k));
+    pendentes++;
+  }
+  return pagos.length + pendentes;
 }
 
 /**

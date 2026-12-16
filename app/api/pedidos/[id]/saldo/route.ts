@@ -37,17 +37,16 @@ export async function GET(
     ? `${base} · parcela ${parcela.numero}/${parcela.total}`
     : `${base} · restante`;
 
-  const child = await orderModel.create({
-    amountCents,
-    description,
-    context: parent.context,
-    customerName: parent.customerName,
-    customerEmail: parent.customerEmail,
-    customerPhone: parent.customerPhone,
-    parentId: parent.id,
-  });
-
   try {
+    const child = await orderModel.create({
+      amountCents,
+      description,
+      context: parent.context,
+      customerName: parent.customerName,
+      customerEmail: parent.customerEmail,
+      customerPhone: parent.customerPhone,
+      parentId: parent.id,
+    });
     const link = await paymentModel.create({
       orderId: child.id,
       amountCents,
@@ -63,6 +62,6 @@ export async function GET(
   } catch (err) {
     const message = err instanceof Error ? err.message : "unknown_error";
     console.error("[pedidos/saldo] payment.create failed", message);
-    return NextResponse.json({ error: "provider_error", message }, { status: 502 });
+    return NextResponse.redirect(new URL(`/inscricao/${id}/sucesso?erro=checkout`, req.url), 303);
   }
 }

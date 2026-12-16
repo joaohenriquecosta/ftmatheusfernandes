@@ -72,7 +72,7 @@ export async function POST(
     phone: normalizePhone(field("whatsapp")),
   };
   if (form && (!customer.name || !customer.email || !customer.phone)) {
-    return NextResponse.json({ error: "missing_fields" }, { status: 400 });
+    return erro("campos");
   }
   // Mesma regra do pattern do form: celular BR com DDD (o 9 é inserido se faltar).
   if (form && !/^\d{2}9\d{8}$/.test(customer.phone!)) {
@@ -126,20 +126,19 @@ export async function POST(
   }`;
   const ultimaParcela = turma.parcelas?.at(-1)?.ate;
 
-  const order = await orderModel.create({
-    amountCents,
-    description,
-    context: `turma:${slug}`,
-    coupon: cupom?.code,
-    fullAmountCents: sinal || parcela ? valorCents : undefined,
-    balanceDueAt: parcela ? ultimaParcela : cupom?.balanceDueAt,
-    customerName: customer.name,
-    customerEmail: customer.email,
-    customerPhone: customer.phone,
-    registro,
-  });
-
   try {
+    const order = await orderModel.create({
+      amountCents,
+      description,
+      context: `turma:${slug}`,
+      coupon: cupom?.code,
+      fullAmountCents: sinal || parcela ? valorCents : undefined,
+      balanceDueAt: parcela ? ultimaParcela : cupom?.balanceDueAt,
+      customerName: customer.name,
+      customerEmail: customer.email,
+      customerPhone: customer.phone,
+      registro,
+    });
     const link = await paymentModel.create({
       orderId: order.id,
       amountCents,
@@ -150,12 +149,10 @@ export async function POST(
     await notify.orderEvent("clicked", order);
     return NextResponse.redirect(link.url, 303);
   } catch (err) {
+    // Banco ou InfinitePay fora: volta pro form com aviso (nunca JSON cru pro aluno).
     const message = err instanceof Error ? err.message : "unknown_error";
-    console.error("[turmas/comprar] payment.create failed", message);
-    return NextResponse.json(
-      { error: "provider_error", message },
-      { status: 502 },
-    );
+    console.error("[turmas/comprar] checkout failed", message);
+    return erro("checkout");
   }
 }
 
