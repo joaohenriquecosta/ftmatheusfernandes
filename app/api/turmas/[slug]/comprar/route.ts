@@ -52,13 +52,6 @@ export async function POST(
   const erro = (codigo: string) =>
     NextResponse.redirect(new URL(`${pagina}?erro=${codigo}`, req.url), 303);
 
-  // Turma que fecha ao lotar: conta pagos + links abertos na última hora.
-  // Ainda pode passar de 1–2 se alguém pagar um link com mais de 1h;
-  // conferir em /admin/inscricoes.
-  if (turma.fechaAoLotar && (await orderModel.vagasOcupadas(`turma:${slug}`)) >= turma.vagas) {
-    return erro("esgotado");
-  }
-
   // Página intermediária (/turmas/[slug]/inscricao) manda nome/email/whats.
   // Botões antigos sem form continuam funcionando (campos vazios).
   const form = await req.formData().catch(() => null);
@@ -77,6 +70,21 @@ export async function POST(
   // Mesma regra do pattern do form: celular BR com DDD (o 9 é inserido se faltar).
   if (form && !/^\d{2}9\d{8}$/.test(customer.phone!)) {
     return erro("whatsapp");
+  }
+
+  // Turma que fecha ao lotar: conta pagos + links abertos na última hora
+  // (menos os do próprio comprador, que pode estar tentando de novo).
+  // Ainda pode passar de 1–2 se alguém pagar um link com mais de 1h;
+  // conferir em /admin/inscricoes.
+  if (turma.fechaAoLotar) {
+    const ocupadas = await orderModel
+      .vagasOcupadas(`turma:${slug}`, new Date(), { email: customer.email, phone: customer.phone })
+      .catch((err) => {
+        console.error("[turmas/comprar] vagas failed", err instanceof Error ? err.message : err);
+        return null;
+      });
+    if (ocupadas == null) return erro("checkout");
+    if (ocupadas >= turma.vagas) return erro("esgotado");
   }
 
   // Turmas com categoria: estudante (penúltimo ou último ano, com matrícula)
@@ -126,6 +134,7 @@ export async function POST(
   }`;
   const ultimaParcela = turma.parcelas?.at(-1)?.ate;
 
+  let orderId: string | undefined;
   try {
     const order = await orderModel.create({
       amountCents,
@@ -139,19 +148,21 @@ export async function POST(
       customerPhone: customer.phone,
       registro,
     });
+    orderId = order.id;
     const link = await paymentModel.create({
       orderId: order.id,
       amountCents,
       description,
       customer,
     });
-    await orderModel.attachProviderSlug(order.id, link.providerSlug);
+    await orderModel.attachProviderSlug(order.id, link.providerSlug, link.url);
     await notify.orderEvent("clicked", order);
     return NextResponse.redirect(link.url, 303);
   } catch (err) {
     // Banco ou InfinitePay fora: volta pro form com aviso (nunca JSON cru pro aluno).
     const message = err instanceof Error ? err.message : "unknown_error";
     console.error("[turmas/comprar] checkout failed", message);
+    if (orderId) await orderModel.markFailed(orderId).catch(() => {});
     return erro("checkout");
   }
 }

@@ -13,6 +13,17 @@ export async function GET(
   ctx: { params: Promise<{ id: string }> },
 ) {
   const { id } = await ctx.params;
+  try {
+    return await abrirSaldo(req, id);
+  } catch (err) {
+    // Banco ou InfinitePay fora: volta pra página do pedido com aviso.
+    const message = err instanceof Error ? err.message : "unknown_error";
+    console.error("[pedidos/saldo] failed", message);
+    return NextResponse.redirect(new URL(`/inscricao/${id}/sucesso?erro=checkout`, req.url), 303);
+  }
+}
+
+async function abrirSaldo(req: NextRequest, id: string): Promise<NextResponse> {
   const parent = await orderModel.get(id);
   if (!parent || parent.parentId) {
     return NextResponse.json({ error: "order_not_found" }, { status: 404 });
@@ -37,16 +48,21 @@ export async function GET(
     ? `${base} · parcela ${parcela.numero}/${parcela.total}`
     : `${base} · restante`;
 
+  // Mesmo link aberto há pouco (e-mail no celular + página no computador):
+  // reaproveita, para não haver dois links pagáveis da mesma parcela.
+  const aberto = await orderModel.filhoPendente(parent.id, amountCents);
+  if (aberto?.checkoutUrl) return NextResponse.redirect(aberto.checkoutUrl, 303);
+
+  const child = await orderModel.create({
+    amountCents,
+    description,
+    context: parent.context,
+    customerName: parent.customerName,
+    customerEmail: parent.customerEmail,
+    customerPhone: parent.customerPhone,
+    parentId: parent.id,
+  });
   try {
-    const child = await orderModel.create({
-      amountCents,
-      description,
-      context: parent.context,
-      customerName: parent.customerName,
-      customerEmail: parent.customerEmail,
-      customerPhone: parent.customerPhone,
-      parentId: parent.id,
-    });
     const link = await paymentModel.create({
       orderId: child.id,
       amountCents,
@@ -57,11 +73,10 @@ export async function GET(
         phone: parent.customerPhone,
       },
     });
-    await orderModel.attachProviderSlug(child.id, link.providerSlug);
+    await orderModel.attachProviderSlug(child.id, link.providerSlug, link.url);
     return NextResponse.redirect(link.url, 303);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "unknown_error";
-    console.error("[pedidos/saldo] payment.create failed", message);
-    return NextResponse.redirect(new URL(`/inscricao/${id}/sucesso?erro=checkout`, req.url), 303);
+    await orderModel.markFailed(child.id).catch(() => {});
+    throw err;
   }
 }
