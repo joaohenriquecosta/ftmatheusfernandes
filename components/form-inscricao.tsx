@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { LockOutline } from "@/components/icons";
 
@@ -12,6 +12,8 @@ const ERROS: Record<string, string> = {
   autorizo: "É preciso autorizar o uso de imagem nas gravações para participar.",
   cupom: "Cupom ou código inválido ou expirado.",
   cupom_parcelado: "Cupom e código de indicação valem só no pagamento à vista.",
+  campos: "Preencha nome, e-mail e WhatsApp.",
+  checkout: "Não conseguimos abrir o pagamento agora. Tente de novo em instantes; se continuar, fale com a gente no WhatsApp (16) 99116-7474.",
   esgotado: "As vagas desta turma esgotaram. Fale com a gente no WhatsApp para entrar na lista de espera.",
 };
 
@@ -37,6 +39,13 @@ export function FormInscricao(props: {
   const [pagamento, setPagamento] = useState<"avista" | "parcelado">(
     props.parcelas ? "parcelado" : "avista",
   );
+  const [enviando, setEnviando] = useState(false);
+  // Voltar do checkout (cache do navegador) reabre o form com o botão travado.
+  useEffect(() => {
+    const destrava = () => setEnviando(false);
+    window.addEventListener("pageshow", destrava);
+    return () => window.removeEventListener("pageshow", destrava);
+  }, []);
   const precoUnico = props.valorEstudante === props.valorProfissional;
   const valor = precoUnico
     ? props.valorProfissional
@@ -49,7 +58,16 @@ export function FormInscricao(props: {
   const msg = props.erro ? ERROS[props.erro] : undefined;
 
   return (
-    <form method="post" action={props.action}>
+    <form
+      method="post"
+      action={props.action}
+      onSubmit={(e) => {
+        if (enviando) return e.preventDefault();
+        setEnviando(true);
+        // Se a navegação parar (Esc, rede caiu), libera outro envio.
+        setTimeout(() => setEnviando(false), 30000);
+      }}
+    >
       <div className="mb-10 space-y-2 border-y border-[#1F4A33]/15 py-5 text-[13px] text-[#4A524C]">
         <Row label="Curso" value={props.curso} />
         <Row label="Quando" value={props.datas} />
@@ -73,7 +91,7 @@ export function FormInscricao(props: {
           inputMode="tel"
           autoComplete="tel"
           placeholder="(16) 99999-9999"
-          pattern={String.raw`(\+?55)?[\s\(]*\d{2}[\s\)]*9[\s.\-]*\d{4}[\s.\-]*\d{4}\s*`}
+          pattern={String.raw`(\+?55)?[\s\(]*\d{2}[\s\)]*9?[\s.\-]*\d{4}[\s.\-]*\d{4}\s*`}
           title="Celular com DDD e o 9 na frente, ex.: (16) 99999-9999"
         />
 
@@ -234,11 +252,12 @@ export function FormInscricao(props: {
 
       <button
         type="submit"
+        aria-disabled={enviando}
         className="group relative mt-10 inline-flex w-full items-center justify-center gap-3 overflow-hidden border border-[#E89B3C] bg-[#E89B3C] px-6 py-5 text-[13px] font-semibold tracking-[0.24em] text-[#1F4A33] uppercase transition-colors hover:border-[#1F4A33]"
       >
         <span className="absolute inset-0 -translate-y-[calc(100%+1px)] bg-[#FAF7F1] transition-transform duration-300 group-hover:translate-y-0" />
         <LockOutline className="relative h-4 w-4" />
-        <span className="relative">Ir para o pagamento</span>
+        <span className="relative">{enviando ? "Abrindo o pagamento…" : "Ir para o pagamento"}</span>
       </button>
 
       <p className="mt-6 text-center text-[11px] leading-[1.6] text-[#4A524C]/80">

@@ -152,9 +152,29 @@ function html(
         all.filter((x) => x.parentId === pai.id && x.status === "paid").reduce((s, x) => s + x.amountCents, 0),
       )
     : 0;
+  // Dois links de parcela pagos em paralelo: avisa para devolver a diferença.
+  const pagoTotal = pai
+    ? (pai.status === "paid" ? pai.amountCents : 0) +
+      all.filter((x) => x.parentId === pai.id && x.status === "paid").reduce((s, x) => s + x.amountCents, 0)
+    : 0;
+  const excesso = kind === "paid" && pai?.fullAmountCents ? pagoTotal - pai.fullAmountCents : 0;
+  // Mesma pessoa com duas inscrições pagas (form reenviado e os dois pagos).
+  const mesmaPessoa = (x: Order) =>
+    (!!o.customerEmail && x.customerEmail?.toLowerCase() === o.customerEmail.toLowerCase()) ||
+    (!!o.customerPhone && x.customerPhone === o.customerPhone);
+  const duplicada =
+    kind === "paid" && !o.parentId &&
+    all.some((x) => x.id !== o.id && !x.parentId && x.status === "paid" && mesmaPessoa(x));
+  const alerta =
+    (excesso > 0
+      ? ` <strong style="color:#b91c1c">⚠️ Pagou ${brl(excesso)} a mais do que o curso: devolver por Pix.</strong>`
+      : "") +
+    (duplicada
+      ? ` <strong style="color:#b91c1c">⚠️ Essa pessoa já tinha outra inscrição paga: confirmar com ela e devolver a duplicada.</strong>`
+      : "");
   const headline =
     kind === "paid"
-      ? `<strong style="color:#15803d">${esc(o.customerName)}</strong> pagou ${brl(o.paidAmountCents ?? o.amountCents)}${o.paymentMethod ? ` via ${esc(o.paymentMethod)}` : ""}.${falta ? ` <strong style="color:#b91c1c">${o.coupon ? `Cupom ${esc(o.coupon)}: falta` : "Parcelado: falta"} ${brl(falta)}.</strong>` : ""}`
+      ? `<strong style="color:#15803d">${esc(o.customerName)}</strong> pagou ${brl(o.paidAmountCents ?? o.amountCents)}${o.paymentMethod ? ` via ${esc(o.paymentMethod)}` : ""}.${falta ? ` <strong style="color:#b91c1c">${o.coupon ? `Cupom ${esc(o.coupon)}: falta` : "Parcelado: falta"} ${brl(falta)}.</strong>` : ""}${alerta}`
       : `<strong>${esc(o.customerName)}</strong> preencheu a inscrição e foi pro checkout (${brl(o.amountCents)}). Ainda não pagou.`;
 
   return `<div style="font-family:Inter,Arial,sans-serif;color:#1A1F1B;max-width:720px;margin:0 auto;padding:24px">

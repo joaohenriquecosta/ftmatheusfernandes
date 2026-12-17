@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import * as notify from "@/models/notify";
 import * as order from "@/models/order";
 import * as payment from "@/models/payment";
+import * as turmaModel from "@/models/turma";
 
 function formatCents(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", {
@@ -62,10 +63,31 @@ export default async function SucessoPage({
   if (!found) notFound();
 
   const paid = found.status === "paid";
+  const erroCheckout = pickFirst(search.erro) === "checkout";
+
+  // Parcela/restante: o link de pagar o próximo fica aqui também (não só no
+  // e-mail, que pode cair no spam ou ter sido digitado errado).
+  const pai = found.parentId ? await order.get(found.parentId) : found;
+  const situacao = pai && pai.status === "paid" ? await order.situacao(pai) : undefined;
+  const saldo = situacao?.saldoCents ?? 0;
+  const turma = pai?.context?.startsWith("turma:") ? turmaModel.get(pai.context.slice(6)) : undefined;
+  const prox =
+    saldo && turma && pai?.description.includes(" · parcela ")
+      ? turmaModel.proximaParcela(turma, situacao!.pagoCents)
+      : null;
+  const dia = (iso?: string) =>
+    iso ? new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "";
 
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-16 text-[#1A1F1B] md:px-12 md:py-24">
+      {!paid && <meta httpEquiv="refresh" content="5" />}
       <div className="mx-auto max-w-[560px]">
+        {erroCheckout && (
+          <p role="alert" className="mb-8 border-l-2 border-red-700 pl-3 text-[13px] text-red-700">
+            Não conseguimos abrir o pagamento agora. Tente de novo em instantes;
+            se continuar, fale com a gente no WhatsApp (16) 99116-7474.
+          </p>
+        )}
         <div className="mb-3 inline-flex items-center gap-3 text-[11px] font-semibold tracking-[0.3em] text-[#E89B3C] uppercase">
           <span className="h-px w-8 bg-[#E89B3C]" />
           <span>
@@ -105,8 +127,43 @@ export default async function SucessoPage({
         {!paid && (
           <p className="mt-6 text-[14px] leading-[1.6] text-[#4A524C]">
             Se você acabou de pagar via PIX, a confirmação chega em segundos.
-            Atualize a página em instantes.
+            Esta página se atualiza sozinha.
           </p>
+        )}
+
+        {paid && saldo > 0 && pai && (
+          <div className="mt-8 border border-[#E89B3C] p-5 text-[14px] leading-[1.6] text-[#1A1F1B]">
+            <p>
+              {prox ? (
+                <>
+                  Próxima parcela: <strong>{formatCents(Math.min(prox.valorCents, saldo))}</strong> até{" "}
+                  <strong>{dia(prox.ate)}</strong>. Falta {formatCents(saldo)} no total.
+                </>
+              ) : (
+                <>
+                  Falta <strong>{formatCents(saldo)}</strong>
+                  {pai.balanceDueAt ? <>, a pagar até <strong>{dia(pai.balanceDueAt)}</strong></> : null}.
+                </>
+              )}
+            </p>
+            <a
+              href={`/api/pedidos/${pai.id}/saldo`}
+              className="mt-4 inline-block bg-[#E89B3C] px-5 py-3 text-[12px] font-semibold tracking-[0.12em] text-[#1F4A33] uppercase"
+            >
+              {prox ? "Pagar próxima parcela" : "Pagar restante"}
+            </a>
+            {prox && (
+              <p className="mt-3 text-[13px]">
+                <a href={`/api/pedidos/${pai.id}/saldo?tudo=1`} className="text-[#1F4A33] underline underline-offset-2">
+                  Prefere quitar tudo agora ({formatCents(saldo)})?
+                </a>
+              </p>
+            )}
+            <p className="mt-3 text-[12px] text-[#4A524C]">
+              Pix ou cartão. O mesmo link também chega no seu e-mail. Guarde
+              esta página ou o e-mail.
+            </p>
+          </div>
         )}
 
         {found.receiptUrl && (

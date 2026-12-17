@@ -31,6 +31,8 @@ export type Order = {
   parentId?: string;
   /** Categoria e registro (ex.: "Estudante · UFSCar · último ano · matrícula 123"). */
   registro?: string;
+  /** URL do checkout da InfinitePay (reaproveitada se o aluno clicar de novo). */
+  checkoutUrl?: string;
 };
 
 // Persistência: Neon Postgres quando DATABASE_URL existe; senão Map em memória
@@ -72,7 +74,12 @@ function ensureSchema(): Promise<unknown> {
       ADD COLUMN IF NOT EXISTS balance_paid_at timestamptz,
       ADD COLUMN IF NOT EXISTS parent_id text,
       ADD COLUMN IF NOT EXISTS registro text`,
-  );
+  ).then(() => sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_url text`)
+    .catch((err: unknown) => {
+      // Falha passageira não pode travar a instância: tenta de novo no próximo pedido.
+      globalForStore.__ftmf_order_schema = undefined;
+      throw err;
+    });
   return globalForStore.__ftmf_order_schema;
 }
 
@@ -105,6 +112,7 @@ function fromRow(r: Row): Order {
     balancePaidAt: d(r.balance_paid_at),
     parentId: s(r.parent_id),
     registro: s(r.registro),
+    checkoutUrl: s(r.checkout_url),
   };
 }
 
@@ -172,14 +180,30 @@ export async function list(context?: string): Promise<Order[]> {
  * Vagas ocupadas: pedidos pagos + pendentes criados na última hora (o link de
  * pagamento aberto ainda pode ser pago). Pedidos de saldo não contam.
  */
-export async function vagasOcupadas(context: string, now: Date = new Date()): Promise<number> {
+export async function vagasOcupadas(
+  context: string,
+  now: Date = new Date(),
+  /** Quem está comprando agora: os pendentes dela não contam contra ela. */
+  comprador?: { email?: string; phone?: string },
+): Promise<number> {
+  const eu = new Set([comprador?.email?.toLowerCase(), comprador?.phone].filter(Boolean));
   const umaHoraAtras = now.getTime() - 60 * 60 * 1000;
-  return (await list(context)).filter(
-    (o) =>
-      !o.parentId &&
-      (o.status === "paid" ||
-        (o.status === "pending" && new Date(o.createdAt).getTime() > umaHoraAtras)),
-  ).length;
+  const inscricoes = (await list(context)).filter((o) => !o.parentId);
+  // Quem voltou do checkout e reenviou o form tem vários pendentes: conta uma
+  // pessoa só (por e-mail ou WhatsApp), e nenhuma se ela já pagou.
+  const quem = (o: Order) => [o.customerEmail?.toLowerCase(), o.customerPhone].filter(Boolean) as string[];
+  const pagos = inscricoes.filter((o) => o.status === "paid");
+  const vistos = new Set(pagos.flatMap(quem));
+  let pendentes = 0;
+  for (const o of inscricoes) {
+    if (o.status !== "pending" || new Date(o.createdAt).getTime() <= umaHoraAtras) continue;
+    const ids = quem(o);
+    if (ids.some((k) => eu.has(k))) continue;
+    if (ids.length && ids.some((k) => vistos.has(k))) continue;
+    ids.forEach((k) => vistos.add(k));
+    pendentes++;
+  }
+  return pagos.length + pendentes;
 }
 
 /**
@@ -217,13 +241,46 @@ export async function situacao(o: Order): Promise<{ pagoCents: number; saldoCent
 export async function attachProviderSlug(
   id: string,
   slug: string | undefined,
+  checkoutUrl?: string,
 ): Promise<void> {
   if (!sql) {
     const o = mem.get(id);
-    if (o) o.providerSlug = slug;
+    if (o) Object.assign(o, { providerSlug: slug, checkoutUrl });
     return;
   }
-  await sql`UPDATE orders SET provider_slug = ${slug ?? null} WHERE id = ${id}`;
+  await sql`UPDATE orders SET provider_slug = ${slug ?? null}, checkout_url = ${checkoutUrl ?? null} WHERE id = ${id}`;
+}
+
+/** Link da InfinitePay não saiu: o pedido não segura vaga. */
+export async function markFailed(id: string): Promise<void> {
+  if (!sql) {
+    const o = mem.get(id);
+    if (o?.status === "pending") o.status = "failed";
+    return;
+  }
+  await sql`UPDATE orders SET status = 'failed' WHERE id = ${id} AND status = 'pending'`;
+}
+
+/**
+ * Parcela/restante aberta nos últimos 30 min, de qualquer valor: reaproveita o
+ * link em vez de criar outro. Dois links pagáveis = risco de pagar a mais (a
+ * InfinitePay não cancela link). Se pagar um valor menor, a página de sucesso
+ * mostra o que ainda falta.
+ */
+export async function filhoPendente(
+  parentId: string,
+  now: Date = new Date(),
+): Promise<Order | undefined> {
+  const limite = now.getTime() - 30 * 60 * 1000;
+  const filhos = sql
+    ? ((await ensureSchema(),
+      await sql`SELECT * FROM orders WHERE parent_id = ${parentId} AND status = 'pending'
+        AND checkout_url IS NOT NULL
+        ORDER BY created_at DESC`) as Row[]).map(fromRow)
+    : [...mem.values()].filter(
+        (o) => o.parentId === parentId && o.status === "pending" && o.checkoutUrl,
+      );
+  return filhos.find((o) => new Date(o.createdAt).getTime() > limite);
 }
 
 export type MarkPaidInput = {
