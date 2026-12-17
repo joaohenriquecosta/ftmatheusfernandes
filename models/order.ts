@@ -74,7 +74,12 @@ function ensureSchema(): Promise<unknown> {
       ADD COLUMN IF NOT EXISTS balance_paid_at timestamptz,
       ADD COLUMN IF NOT EXISTS parent_id text,
       ADD COLUMN IF NOT EXISTS registro text`,
-  ).then(() => sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_url text`);
+  ).then(() => sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_url text`)
+    .catch((err: unknown) => {
+      // Falha passageira não pode travar a instância: tenta de novo no próximo pedido.
+      globalForStore.__ftmf_order_schema = undefined;
+      throw err;
+    });
   return globalForStore.__ftmf_order_schema;
 }
 
@@ -257,24 +262,25 @@ export async function markFailed(id: string): Promise<void> {
 }
 
 /**
- * Parcela/restante já aberta na última hora com o mesmo valor: reaproveita o
- * link em vez de criar outro (dois links pagos = pagar a mais).
+ * Parcela/restante aberta nos últimos 30 min, de qualquer valor: reaproveita o
+ * link em vez de criar outro. Dois links pagáveis = risco de pagar a mais (a
+ * InfinitePay não cancela link). Se pagar um valor menor, a página de sucesso
+ * mostra o que ainda falta.
  */
 export async function filhoPendente(
   parentId: string,
-  amountCents: number,
   now: Date = new Date(),
 ): Promise<Order | undefined> {
-  const umaHoraAtras = now.getTime() - 60 * 60 * 1000;
+  const limite = now.getTime() - 30 * 60 * 1000;
   const filhos = sql
     ? ((await ensureSchema(),
       await sql`SELECT * FROM orders WHERE parent_id = ${parentId} AND status = 'pending'
-        AND amount_cents = ${amountCents} AND checkout_url IS NOT NULL
+        AND checkout_url IS NOT NULL
         ORDER BY created_at DESC`) as Row[]).map(fromRow)
     : [...mem.values()].filter(
-        (o) => o.parentId === parentId && o.status === "pending" && o.amountCents === amountCents && o.checkoutUrl,
+        (o) => o.parentId === parentId && o.status === "pending" && o.checkoutUrl,
       );
-  return filhos.find((o) => new Date(o.createdAt).getTime() > umaHoraAtras);
+  return filhos.find((o) => new Date(o.createdAt).getTime() > limite);
 }
 
 export type MarkPaidInput = {

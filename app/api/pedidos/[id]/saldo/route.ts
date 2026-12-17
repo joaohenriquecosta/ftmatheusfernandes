@@ -48,9 +48,9 @@ async function abrirSaldo(req: NextRequest, id: string): Promise<NextResponse> {
     ? `${base} · parcela ${parcela.numero}/${parcela.total}`
     : `${base} · restante`;
 
-  // Mesmo link aberto há pouco (e-mail no celular + página no computador):
-  // reaproveita, para não haver dois links pagáveis da mesma parcela.
-  const aberto = await orderModel.filhoPendente(parent.id, amountCents);
+  // Link aberto há pouco (e-mail no celular + página no computador, ou
+  // parcela + "quitar tudo"): reaproveita, para nunca haver dois links pagáveis.
+  const aberto = await orderModel.filhoPendente(parent.id);
   if (aberto?.checkoutUrl) return NextResponse.redirect(aberto.checkoutUrl, 303);
 
   const child = await orderModel.create({

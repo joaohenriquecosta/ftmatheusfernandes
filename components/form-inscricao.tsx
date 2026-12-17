@@ -65,7 +65,7 @@ export function FormInscricao(props: {
         if (enviando) return e.preventDefault();
         setEnviando(true);
         // Se a navegação parar (Esc, rede caiu), libera outro envio.
-        setTimeout(() => setEnviando(false), 15000);
+        setTimeout(() => setEnviando(false), 30000);
       }}
     >
       <div className="mb-10 space-y-2 border-y border-[#1F4A33]/15 py-5 text-[13px] text-[#4A524C]">
