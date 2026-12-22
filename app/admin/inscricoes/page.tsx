@@ -55,8 +55,11 @@ export default async function InscricoesPage({
   };
 
   // Desconto vira "abatido" quando uma parcela de verdade é paga depois dele.
+  // Só conta parcela cujo link foi criado depois do desconto (link velho tinha o valor antigo).
+  // Desconto que zerou o saldo também está abatido.
   const descontoAbatido = (d: order.Order) =>
-    paid.some((x) => x.parentId === d.parentId && x.paymentMethod !== "desconto" && (x.paidAt ?? "") > d.createdAt);
+    paid.some((x) => x.parentId === d.parentId && x.paymentMethod !== "desconto" && x.createdAt > d.createdAt)
+    || !!paid.find((p) => p.id === d.parentId)?.balancePaidAt;
   const descontos = (paiId: string) =>
     paid.filter((x) => x.parentId === paiId && x.paymentMethod === "desconto").reduce((t, x) => t + x.amountCents, 0);
 
