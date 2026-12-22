@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   if (turma) volta.searchParams.set("turma", turma);
 
   const pedido = String(form?.get("pedido") ?? "");
-  const reais = Number(String(form?.get("valor") ?? "").replace(/\./g, "").replace(",", "."));
+  const reais = parseReais(String(form?.get("valor") ?? ""));
   const cents = Math.round(reais * 100);
   const motivo = String(form?.get("motivo") ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, 80) || "desconto";
 
@@ -25,4 +25,11 @@ export async function POST(request: NextRequest) {
     : { ok: false as const, erro: "pedido" };
   volta.searchParams.set(r.ok ? "ok" : "erro", r.ok ? "desconto" : r.erro);
   return NextResponse.redirect(volta, 303);
+}
+
+/** "50", "50,00", "1.050,00" e também "50.5" (ponto decimal sem vírgula). */
+function parseReais(v: string): number {
+  const t = v.trim().replace(/^R\$\s*/, "");
+  if (!t.includes(",") && /^\d+\.\d{1,2}$/.test(t)) return Number(t);
+  return Number(t.replace(/\./g, "").replace(",", "."));
 }

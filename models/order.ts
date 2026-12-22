@@ -355,5 +355,8 @@ export async function registrarDesconto(
     parentId: parent.id,
   });
   const pago = await markPaid(child.id, { transactionId: `desconto:${child.id}`, paidAmountCents: 0, method: "desconto" });
+  // Link de parcela aberto antes do desconto tem o valor velho: não reaproveitar.
+  const aberto = await filhoPendente(parent.id, now);
+  if (aberto) await markFailed(aberto.id);
   return pago ? { ok: true, order: pago } : { ok: false, erro: "pedido" };
 }
