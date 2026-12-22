@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { timingSafeEqual } from "node:crypto";
 import { notFound } from "next/navigation";
 
+import { adminAutorizado } from "@/lib/admin-acesso";
 import { agrupar, valores } from "@/models/inscricoes";
 import * as lista from "@/models/lista";
 import * as order from "@/models/order";
@@ -16,21 +16,13 @@ export const dynamic = "force-dynamic";
 
 const STATUS: Record<order.OrderStatus, string> = { paid: "pago", pending: "não pagou", failed: "falhou" };
 
-function authorized(token: string | undefined): boolean {
-  const expected = process.env.ADMIN_TOKEN;
-  if (!expected || !token) return false;
-  const a = Buffer.from(token);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export default async function InscricoesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string; turma?: string }>;
+  searchParams: Promise<{ token?: string; turma?: string; ok?: string; erro?: string }>;
 }) {
-  const { token, turma } = await searchParams;
-  if (!authorized(token)) notFound();
+  const { token, turma, ok, erro } = await searchParams;
+  if (!adminAutorizado(token)) notFound();
 
   const rows = await order.list(turma ? `turma:${turma}` : undefined);
   const espera = turma ? await lista.list(turma) : [];
@@ -79,7 +71,9 @@ export default async function InscricoesPage({
             <tr key={o.id} className="border-b border-[#1F4A33]/10 align-top">
               <td className="py-2 pr-4 whitespace-nowrap">{dt(o.createdAt)}</td>
               <td className={`py-2 pr-4 font-semibold ${o.status === "paid" ? "text-green-700" : "text-[#E89B3C]"}`}>
-                {o.parentId ? `${STATUS[o.status]} · ${o.description.match(/parcela \d+\/\d+/)?.[0] ?? "restante"}` : STATUS[o.status]}
+                {o.paymentMethod === "desconto"
+                  ? `desconto · ${o.description.match(/desconto \((.*)\)$/)?.[1] ?? ""}`
+                  : o.parentId ? `${STATUS[o.status]} · ${o.description.match(/parcela \d+\/\d+/)?.[0] ?? "restante"}` : STATUS[o.status]}
               </td>
               <td className="py-2 pr-4">
                 {o.customerName ?? "—"}
@@ -92,7 +86,9 @@ export default async function InscricoesPage({
               </td>
               <td className="py-2 pr-4">{o.customerEmail ?? "—"}</td>
               <td className="py-2 pr-4 whitespace-nowrap">{o.customerPhone ?? "—"}</td>
-              <td className="py-2 pr-4 whitespace-nowrap">{brl(valores(o).cobradoCents)}</td>
+              <td className="py-2 pr-4 whitespace-nowrap">
+                {o.paymentMethod === "desconto" ? `−${brl(o.amountCents)}` : brl(valores(o).cobradoCents)}
+              </td>
               <td className="py-2 pr-4 whitespace-nowrap">{o.status === "paid" && valores(o).taxaCents ? brl(valores(o).taxaCents) : "—"}</td>
               <td className="py-2 pr-4 whitespace-nowrap font-semibold">{o.status === "paid" ? brl(valores(o).liquidoCents) : "—"}</td>
               <td className={`py-2 pr-4 whitespace-nowrap ${saldo(o) !== "—" ? "font-semibold text-red-700" : ""}`}>
@@ -101,6 +97,25 @@ export default async function InscricoesPage({
                   <div className="text-[10px] font-normal text-[#4A524C] select-all">
                     /api/pedidos/{o.id}/saldo
                   </div>
+                )}
+                {saldo(o) !== "—" && (
+                  <details className="mt-1 font-normal text-[#1A1F1B]">
+                    <summary className="cursor-pointer text-[10px] text-[#1F4A33] underline">dar desconto no saldo</summary>
+                    <form method="post" action="/api/admin/desconto" className="mt-2 flex flex-col gap-1 text-[11px]">
+                      <input type="hidden" name="token" value={token} />
+                      <input type="hidden" name="turma" value={turma ?? ""} />
+                      <input type="hidden" name="pedido" value={o.id} />
+                      <label>
+                        Valor (R$){" "}
+                        <input name="valor" defaultValue="50" inputMode="decimal" required className="w-16 border border-[#1F4A33]/40 bg-white px-1" />
+                      </label>
+                      <label>
+                        Motivo{" "}
+                        <input name="motivo" defaultValue="indicação de " maxLength={80} required className="w-48 border border-[#1F4A33]/40 bg-white px-1" />
+                      </label>
+                      <button className="w-fit bg-[#1F4A33] px-2 py-1 text-white">Aplicar desconto</button>
+                    </form>
+                  </details>
                 )}
               </td>
               <td className="py-2 pr-4">{o.paymentMethod ?? "—"}</td>
@@ -126,6 +141,13 @@ export default async function InscricoesPage({
         cartão) ·{" "}
         {g.naoConcluidos.length} não concluídos
       </p>
+      {ok === "desconto" && <p className="mb-6 font-semibold text-green-700">Desconto aplicado. A próxima parcela já sai com o valor novo.</p>}
+      {erro && (
+        <p className="mb-6 font-semibold text-red-700">
+          Desconto não aplicado:{" "}
+          {{ valor: "valor inválido ou maior que o saldo.", repetido: "já tem um desconto desse aluno há menos de 2 minutos.", pedido: "pedido não encontrado ou sem saldo." }[erro] ?? erro}
+        </p>
+      )}
       {g.pagouMaisDeUmaVez.size > 0 && (
         <p className="mb-8 font-semibold text-red-700">
           ⚠ {g.pagouMaisDeUmaVez.size} pessoa(s) com mais de uma inscrição paga nesta turma (linhas marcadas): conferir se

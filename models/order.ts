@@ -324,3 +324,39 @@ export async function markPaid(
   }
   return o;
 }
+
+/**
+ * Desconto no saldo (ex.: R$50 por indicar alguém): entra como pedido-filho
+ * "pago" de R$0 cobrado, então abate do saldo e a próxima parcela sai menor.
+ */
+export async function registrarDesconto(
+  parent: Order,
+  cents: number,
+  motivo: string,
+  now: Date = new Date(),
+): Promise<{ ok: true; order: Order } | { ok: false; erro: string }> {
+  if (parent.parentId || parent.status !== "paid") return { ok: false, erro: "pedido" };
+  const { saldoCents } = await situacao(parent);
+  if (!Number.isInteger(cents) || cents <= 0 || cents > saldoCents) return { ok: false, erro: "valor" };
+  // Clique duplo / reenvio: um desconto por pedido a cada 2 minutos.
+  const recentes = (await list(parent.context)).filter(
+    (o) => o.parentId === parent.id && o.paymentMethod === "desconto"
+      && now.getTime() - new Date(o.createdAt).getTime() < 2 * 60 * 1000,
+  );
+  if (recentes.length) return { ok: false, erro: "repetido" };
+  const base = parent.description.replace(" · 50% (sinal)", "").replace(/ · parcela \d+\/\d+$/, "");
+  const child = await create({
+    amountCents: cents,
+    description: `${base} · desconto (${motivo})`,
+    context: parent.context,
+    customerName: parent.customerName,
+    customerEmail: parent.customerEmail,
+    customerPhone: parent.customerPhone,
+    parentId: parent.id,
+  });
+  const pago = await markPaid(child.id, { transactionId: `desconto:${child.id}`, paidAmountCents: 0, method: "desconto" });
+  // Link de parcela aberto antes do desconto tem o valor velho: não reaproveitar.
+  const aberto = await filhoPendente(parent.id, now);
+  if (aberto) await markFailed(aberto.id);
+  return pago ? { ok: true, order: pago } : { ok: false, erro: "pedido" };
+}
