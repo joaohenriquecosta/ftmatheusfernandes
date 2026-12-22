@@ -54,6 +54,12 @@ export default async function InscricoesPage({
       : `${brl(cents)} até ${dt(o.balanceDueAt).split(",")[0]}`;
   };
 
+  // Desconto vira "abatido" quando uma parcela de verdade é paga depois dele.
+  const descontoAbatido = (d: order.Order) =>
+    paid.some((x) => x.parentId === d.parentId && x.paymentMethod !== "desconto" && (x.paidAt ?? "") > d.createdAt);
+  const descontos = (paiId: string) =>
+    paid.filter((x) => x.parentId === paiId && x.paymentMethod === "desconto").reduce((t, x) => t + x.amountCents, 0);
+
   const soma = (k: keyof ReturnType<typeof valores>) => paid.reduce((t, o) => t + valores(o)[k], 0);
 
   const tabela = (linhas: order.Order[]) => (
@@ -70,9 +76,9 @@ export default async function InscricoesPage({
           {linhas.map((o) => (
             <tr key={o.id} className="border-b border-[#1F4A33]/10 align-top">
               <td className="py-2 pr-4 whitespace-nowrap">{dt(o.createdAt)}</td>
-              <td className={`py-2 pr-4 font-semibold ${o.status === "paid" ? "text-green-700" : "text-[#E89B3C]"}`}>
+              <td className={`py-2 pr-4 font-semibold ${o.status === "paid" && !(o.paymentMethod === "desconto" && !descontoAbatido(o)) ? "text-green-700" : "text-[#E89B3C]"}`}>
                 {o.paymentMethod === "desconto"
-                  ? `desconto · ${o.description.match(/desconto \((.*)\)$/)?.[1] ?? ""}`
+                  ? `${descontoAbatido(o) ? "desconto abatido" : "desconto a abater na próxima parcela"} · ${o.description.match(/desconto \((.*)\)$/)?.[1] ?? ""}`
                   : o.parentId ? `${STATUS[o.status]} · ${o.description.match(/parcela \d+\/\d+/)?.[0] ?? "restante"}` : STATUS[o.status]}
               </td>
               <td className="py-2 pr-4">
@@ -93,6 +99,9 @@ export default async function InscricoesPage({
               <td className="py-2 pr-4 whitespace-nowrap font-semibold">{o.status === "paid" ? brl(valores(o).liquidoCents) : "—"}</td>
               <td className={`py-2 pr-4 whitespace-nowrap ${saldo(o) !== "—" ? "font-semibold text-red-700" : ""}`}>
                 {saldo(o)}
+                {descontos(o.id) > 0 && (
+                  <div className="text-[10px] font-normal text-[#4A524C]">já com −{brl(descontos(o.id))} de desconto</div>
+                )}
                 {saldo(o) !== "—" && (
                   <div className="text-[10px] font-normal text-[#4A524C] select-all">
                     /api/pedidos/{o.id}/saldo
@@ -118,8 +127,8 @@ export default async function InscricoesPage({
                   </details>
                 )}
               </td>
-              <td className="py-2 pr-4">{o.paymentMethod ?? "—"}</td>
-              <td className="py-2 pr-4 whitespace-nowrap">{dt(o.paidAt)}</td>
+              <td className="py-2 pr-4">{o.paymentMethod === "desconto" ? "—" : (o.paymentMethod ?? "—")}</td>
+              <td className="py-2 pr-4 whitespace-nowrap">{o.paymentMethod === "desconto" ? "—" : dt(o.paidAt)}</td>
               <td className="py-2 pr-4">{o.registro ?? "—"}</td>
               <td className="py-2 pr-4">{o.context ?? "—"}</td>
               <td className="py-2 pr-4 text-[10px] text-[#4A524C]">{o.id.slice(0, 8)}</td>
