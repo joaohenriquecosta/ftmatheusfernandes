@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { timingSafeEqual } from "node:crypto";
 import { notFound } from "next/navigation";
 
-import { agrupar } from "@/models/inscricoes";
+import { agrupar, valores } from "@/models/inscricoes";
 import * as lista from "@/models/lista";
 import * as order from "@/models/order";
 import * as turmaModel from "@/models/turma";
@@ -62,12 +62,14 @@ export default async function InscricoesPage({
       : `${brl(cents)} até ${dt(o.balanceDueAt).split(",")[0]}`;
   };
 
+  const soma = (k: keyof ReturnType<typeof valores>) => paid.reduce((t, o) => t + valores(o)[k], 0);
+
   const tabela = (linhas: order.Order[]) => (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left">
         <thead>
           <tr className="border-b border-[#1F4A33]/30 text-[10px] tracking-[0.2em] text-[#4A524C] uppercase">
-            {["Criado", "Status", "Nome", "E-mail", "WhatsApp", "Valor", "Saldo", "Método", "Pago em", "Registro", "Curso", "Pedido"].map((h) => (
+            {["Criado", "Status", "Nome", "E-mail", "WhatsApp", "Cobrado", "Taxa cartão", "Líquido", "Saldo", "Método", "Pago em", "Registro", "Curso", "Pedido"].map((h) => (
               <th key={h} className="py-2 pr-4 font-semibold">{h}</th>
             ))}
           </tr>
@@ -90,7 +92,9 @@ export default async function InscricoesPage({
               </td>
               <td className="py-2 pr-4">{o.customerEmail ?? "—"}</td>
               <td className="py-2 pr-4 whitespace-nowrap">{o.customerPhone ?? "—"}</td>
-              <td className="py-2 pr-4 whitespace-nowrap">{brl(o.paidAmountCents ?? o.amountCents)}</td>
+              <td className="py-2 pr-4 whitespace-nowrap">{brl(valores(o).cobradoCents)}</td>
+              <td className="py-2 pr-4 whitespace-nowrap">{o.status === "paid" && valores(o).taxaCents ? brl(valores(o).taxaCents) : "—"}</td>
+              <td className="py-2 pr-4 whitespace-nowrap font-semibold">{o.status === "paid" ? brl(valores(o).liquidoCents) : "—"}</td>
               <td className={`py-2 pr-4 whitespace-nowrap ${saldo(o) !== "—" ? "font-semibold text-red-700" : ""}`}>
                 {saldo(o)}
                 {saldo(o) !== "—" && (
@@ -118,7 +122,8 @@ export default async function InscricoesPage({
       </h1>
       <p className="mb-8 text-[#4A524C]">
         {inscritos} inscritos ·{" "}
-        {brl(paid.reduce((s, o) => s + (o.paidAmountCents ?? 0), 0))} recebidos ·{" "}
+        <b>{brl(soma("liquidoCents"))} líquido</b> ({brl(soma("cobradoCents"))} cobrado − {brl(soma("taxaCents"))} de taxa do
+        cartão) ·{" "}
         {g.naoConcluidos.length} não concluídos
       </p>
       {g.pagouMaisDeUmaVez.size > 0 && (
