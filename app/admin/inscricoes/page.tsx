@@ -36,7 +36,7 @@ export default async function InscricoesPage({
   const espera = turma ? await lista.list(turma) : [];
   const g = agrupar(rows);
   const paid = g.pagos;
-  const inscritos = new Set(paid.filter((o) => !o.parentId).map(g.pessoa)).size;
+  const inscritos = paid.filter((o) => !o.parentId).length;
   const brl = (c: number) =>
     (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   // Cashback de indicação: pedidos pagos com descrição "· indicação XXXX".
@@ -82,7 +82,7 @@ export default async function InscricoesPage({
               <td className="py-2 pr-4">
                 {o.customerName ?? "—"}
                 {o.status === "paid" && !o.parentId && g.pagouMaisDeUmaVez.has(g.pessoa(o)) && (
-                  <div className="font-semibold text-red-700">⚠ pagou 2x</div>
+                  <div className="font-semibold text-red-700">⚠ 2 inscrições pagas</div>
                 )}
                 {"tentativas" in o && (o as { tentativas: number }).tentativas > 1 && (
                   <div className="text-[#4A524C]">{(o as { tentativas: number }).tentativas} tentativas</div>
@@ -123,8 +123,8 @@ export default async function InscricoesPage({
       </p>
       {g.pagouMaisDeUmaVez.size > 0 && (
         <p className="mb-8 font-semibold text-red-700">
-          ⚠ {g.pagouMaisDeUmaVez.size} pessoa(s) pagaram mais de uma inscrição nesta turma (linhas marcadas): conferir e estornar
-          na InfinitePay se não for de propósito.
+          ⚠ {g.pagouMaisDeUmaVez.size} pessoa(s) com mais de uma inscrição paga nesta turma (linhas marcadas): conferir se
+          é vaga para outra pessoa ou pagamento em dobro (aí estornar na InfinitePay).
         </p>
       )}
       {indicacoes.size > 0 && (

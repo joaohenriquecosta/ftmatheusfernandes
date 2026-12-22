@@ -42,3 +42,13 @@ assert.equal(g.pagouMaisDeUmaVez.size, 1);
 g = agrupar([o("h1", "paid", { customerEmail: "h@x.com" }), o("h2", "paid", { customerEmail: "h@x.com", context: "turma:y" })]);
 assert.equal(g.pagouMaisDeUmaVez.size, 0);
 console.log("ok inscricoes");
+// Entrada em ordem crescente: a cópia que vai para "repetidos" não carrega contagem.
+g = agrupar([
+  o("k1", "pending", { customerEmail: "k@x.com", createdAt: "2026-12-01T10:00:00Z" }),
+  o("k2", "pending", { customerEmail: "k@x.com", createdAt: "2026-12-02T10:00:00Z" }),
+]);
+assert.equal("tentativas" in g.repetidos[0], false); assert.equal(g.naoConcluidos[0].tentativas, 2);
+// Tronco 0 no DDD é o mesmo número.
+g = agrupar([o("m1", "paid", { customerPhone: "016 99231-5022" }), o("m2", "pending", { customerPhone: "16992315022" })]);
+assert.equal(g.repetidos.length, 1);
+console.log("ok inscricoes 2");

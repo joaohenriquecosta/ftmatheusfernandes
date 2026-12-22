@@ -16,10 +16,16 @@ export type Agrupado = {
   pessoa: (o: Order) => string;
 };
 
-export function chavePessoa(o: Order): string {
+function chaves(o: Order): { email: string | null; fone: string | null } {
+  const ctx = o.context ?? "";
   const email = o.customerEmail?.trim().toLowerCase();
-  const fone = o.customerPhone?.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
-  return `${o.context ?? ""}|${email || fone || o.id}`;
+  const fone = o.customerPhone?.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "").replace(/^0(?=\d{10,11}$)/, "");
+  return { email: email ? `${ctx}|${email}` : null, fone: fone ? `${ctx}|${fone}` : null };
+}
+
+export function chavePessoa(o: Order): string {
+  const k = chaves(o);
+  return k.email ?? k.fone ?? `${o.context ?? ""}|${o.id}`;
 }
 
 export function agrupar(rows: Order[]): Agrupado {
@@ -34,13 +40,9 @@ export function agrupar(rows: Order[]): Agrupado {
     const ra = raiz(a), rb = raiz(b);
     if (ra !== rb) alias.set(rb, ra);
   };
-  const ctx = (o: Order) => o.context ?? "";
   for (const o of rows) {
-    const email = o.customerEmail?.trim().toLowerCase();
-    const fone = o.customerPhone?.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
-    const ke = email ? `${ctx(o)}|${email}` : null;
-    const kf = fone ? `${ctx(o)}|${fone}` : null;
-    if (ke && kf) unir(ke, kf);
+    const { email, fone } = chaves(o);
+    if (email && fone) unir(email, fone);
   }
   const pessoa = (o: Order) => raiz(chavePessoa(o));
 
@@ -61,7 +63,7 @@ export function agrupar(rows: Order[]): Agrupado {
     const atual = ultimo.get(k);
     if (!atual) ultimo.set(k, { ...o, tentativas: 1 });
     else if (o.createdAt > atual.createdAt) {
-      repetidos.push(atual);
+      repetidos.push(rows.find((r) => r.id === atual.id)!); // o pedido original, sem a contagem
       ultimo.set(k, { ...o, tentativas: atual.tentativas + 1 });
     } else {
       repetidos.push(o);
