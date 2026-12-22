@@ -74,3 +74,14 @@ export function agrupar(rows: Order[]): Agrupado {
   const pagouMaisDeUmaVez = new Set([...quemPagou].filter(([, n]) => n > 1).map(([k]) => k));
   return { pagos, naoConcluidos, repetidos, pagouMaisDeUmaVez, pessoa };
 }
+
+/**
+ * Taxa do cartão: a InfinitePay cobra do aluno o preço + taxa/juros
+ * (paid_amount > amount) e repassa o preço. Então líquido = preço do pedido
+ * e taxa = diferença. Pix não tem taxa.
+ */
+export function valores(o: Order): { cobradoCents: number; taxaCents: number; liquidoCents: number } {
+  const cobradoCents = o.paidAmountCents ?? o.amountCents;
+  const taxaCents = Math.max(0, cobradoCents - o.amountCents);
+  return { cobradoCents, taxaCents, liquidoCents: cobradoCents - taxaCents };
+}

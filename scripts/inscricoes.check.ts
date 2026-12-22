@@ -52,3 +52,8 @@ assert.equal("tentativas" in g.repetidos[0], false); assert.equal(g.naoConcluido
 g = agrupar([o("m1", "paid", { customerPhone: "016 99231-5022" }), o("m2", "pending", { customerPhone: "16992315022" })]);
 assert.equal(g.repetidos.length, 1);
 console.log("ok inscricoes 2");
+// Taxa do cartão: aluno pagou 239,34 por uma parcela de 225 → taxa 14,34, líquido 225.
+import { valores } from "../models/inscricoes.ts";
+assert.deepEqual(valores(o("t1", "paid", { paidAmountCents: 23934 })), { cobradoCents: 23934, taxaCents: 1434, liquidoCents: 22500 });
+assert.deepEqual(valores(o("t2", "paid", { paidAmountCents: 22500 })), { cobradoCents: 22500, taxaCents: 0, liquidoCents: 22500 });
+console.log("ok taxa");
