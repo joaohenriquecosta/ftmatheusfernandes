@@ -43,6 +43,11 @@ export type Turma = {
    * link "pagar próxima parcela" (/api/pedidos/<id>/saldo).
    */
   parcelas?: Parcela[];
+  /**
+   * Preço especial à vista (pagamento integral) até `ate`. Cupom e código de
+   * indicação valem em cima dele. Depois do prazo volta o valor do lote.
+   */
+  avista?: { valorCents: number; ate: string };
 };
 
 export type Parcela = { valorCents: number; ate: string };
@@ -159,6 +164,8 @@ const TURMAS: Record<string, Turma> = {
       { valorCents: 22500, ate: "2027-01-27T23:59:59-03:00" },
       { valorCents: 20000, ate: "2027-02-27T08:00:00-03:00" },
     ],
+    // R$600 à vista até o fim do ano; soma com o cashback de indicação (decidido em 2026-12-22).
+    avista: { valorCents: 60000, ate: "2026-12-31T23:59:59-03:00" },
   },
   joelho: {
     slug: "joelho",
@@ -220,6 +227,24 @@ export function valorDoLote(lote: Lote, categoria?: Categoria): number {
 export function getLoteVigente(turma: Turma, now: Date = new Date()): Lote | undefined {
   const ts = now.getTime();
   return turma.lotes.find((l) => new Date(l.endsAt).getTime() > ts);
+}
+
+/**
+ * Inscrição parcelada aberta só até vencer a 1ª parcela. Quem já parcelou
+ * segue pagando pelo link de saldo; isto só fecha a opção para novos alunos.
+ */
+export function parcelamentoAberto(turma: Turma, now: Date = new Date()): boolean {
+  const p = turma.parcelas;
+  return !!p?.length && now.getTime() <= new Date(p[0].ate).getTime();
+}
+
+/** Preço especial à vista vigente (centavos) ou null. */
+export function avistaVigente(
+  turma: Turma,
+  now: Date = new Date(),
+): { valorCents: number; ate: string } | null {
+  const a = turma.avista;
+  return a && now.getTime() <= new Date(a.ate).getTime() ? a : null;
 }
 
 const acumulado = (p: Parcela[], i: number) =>

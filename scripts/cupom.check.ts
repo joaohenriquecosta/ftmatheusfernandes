@@ -16,6 +16,17 @@ assert.equal(t.aplicarCupom(turma, lote, "OUTRO"), null);
 const ind = t.aplicarCupom(turma, lote, "indicacao", new Date("2026-11-10T12:00:00-03:00"))!;
 assert.equal(ind.valorCents, 40000); assert.equal(ind.balanceDueAt, undefined);
 assert.equal(t.aplicarCupom(t.get("uberaba")!, lote, "INDICACAO"), null);
+// DN 2027: parcelado aceita inscrição até 27/12; à vista R$600 até 31/12
+const DT = (x: string) => new Date(x);
+assert.equal(t.parcelamentoAberto(dn, DT("2026-12-27T23:59:00-03:00")), true);
+assert.equal(t.parcelamentoAberto(dn, DT("2026-12-28T00:00:01-03:00")), false);
+assert.equal(t.parcelamentoAberto(t.get("joelho")!), false);
+assert.equal(t.avistaVigente(dn, DT("2026-12-31T23:59:00-03:00"))!.valorCents, 60000);
+assert.equal(t.avistaVigente(dn, DT("2027-01-01T00:00:01-03:00")), null);
+assert.equal(t.avistaVigente(t.get("joelho")!), null);
+// indicação em cima do à vista: comprador paga R$600 (cashback sai por fora)
+const ind600 = t.aplicarCupom(dn, { ...dn.lotes[0], valorCents: 60000 }, "TN5T");
+assert.equal(ind600, null); // sem código cadastrado ainda
 console.log("ok");
 const o = await import("../models/order.ts");
 const ord = await o.create({ amountCents: 25000, description: "x", fullAmountCents: 50000 });

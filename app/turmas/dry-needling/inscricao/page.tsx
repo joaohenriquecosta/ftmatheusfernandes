@@ -32,6 +32,10 @@ export default async function InscricaoPage({
     new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
   const brl = (c: number) =>
     (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const parcelado = turmaModel.parcelamentoAberto(turma);
+  const avista = turmaModel.avistaVigente(turma);
+  const valorAVista = (cat: turmaModel.Categoria) =>
+    brl(avista?.valorCents ?? turmaModel.valorDoLote(lote, cat));
 
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-16 text-[#1A1F1B] md:px-12 md:py-24">
@@ -74,17 +78,21 @@ export default async function InscricaoPage({
                 curso={turma.nome}
                 datas={turma.datas}
                 onde={`${turma.local} · ${turma.cidade}/${turma.uf}`}
-                lote={lote.nome}
-                valorEstudante={brl(turmaModel.valorDoLote(lote, "estudante"))}
-                valorProfissional={brl(
-                  turmaModel.valorDoLote(lote, "profissional"),
-                )}
+                lote={avista ? `À vista até ${dia(avista.ate)}` : lote.nome}
+                valorEstudante={valorAVista("estudante")}
+                valorProfissional={valorAVista("profissional")}
+                avistaNota={
+                  avista
+                    ? `Preço especial até ${dia(avista.ate)} (de ${brl(lote.valorCents)})`
+                    : undefined
+                }
                 qualquerAno={turma.qualquerAno}
                 autorizaImagem={turma.autorizaImagem}
-                parcelas={turma.parcelas?.map((p) => ({
+                parcelas={parcelado ? turma.parcelas?.map((p) => ({
                   valor: brl(p.valorCents),
                   ate: dia(p.ate),
-                }))}
+                })) : undefined}
+                totalParcelado={brl(lote.valorCents)}
                 entrada={brl(turmaModel.proximaParcela(turma, 0)?.valorCents ?? 0)}
               />
             )}
