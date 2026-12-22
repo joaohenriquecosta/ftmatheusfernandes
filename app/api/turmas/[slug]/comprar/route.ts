@@ -100,26 +100,31 @@ export async function POST(
     registro = r.registro;
   }
   const valorCents = turmaModel.valorDoLote(lote, categoria);
+  // Parcelamento próprio: entrada agora, resto pelo link do e-mail. Só aceita
+  // inscrição parcelada até vencer a 1ª parcela.
+  const querParcelado = !!turma.parcelas && field("pagamento") === "parcelado";
+  if (querParcelado && !turmaModel.parcelamentoAberto(turma)) {
+    return erro("parcelado_encerrado");
+  }
+  const parcela = querParcelado ? turmaModel.proximaParcela(turma, 0) : null;
+  // À vista: preço especial até a data (cupom/indicação valem em cima dele).
+  const avista = parcela ? null : turmaModel.avistaVigente(turma);
+  const baseCents = avista?.valorCents ?? valorCents;
 
   const cupomCode = field("cupom");
+  // Cupom e código de indicação valem só no pagamento integral.
+  if (parcela && cupomCode) {
+    return erro("cupom_parcelado");
+  }
   const cupom = cupomCode
-    ? turmaModel.aplicarCupom(turma, { ...lote, valorCents }, cupomCode)
+    ? turmaModel.aplicarCupom(turma, { ...lote, valorCents: baseCents }, cupomCode)
     : null;
   if (cupomCode && !cupom) {
     return erro("cupom");
   }
-  // Parcelamento próprio: entrada agora, resto pelo link do e-mail. Cupom e
-  // código de indicação valem só no pagamento integral.
-  const parcela =
-    turma.parcelas && field("pagamento") === "parcelado"
-      ? turmaModel.proximaParcela(turma, 0)
-      : null;
-  if (parcela && cupom) {
-    return erro("cupom_parcelado");
-  }
-  const amountCents = parcela?.valorCents ?? cupom?.valorCents ?? valorCents;
+  const amountCents = parcela?.valorCents ?? cupom?.valorCents ?? baseCents;
   const sinal = !!cupom?.balanceDueAt;
-  const description = `${turma.nome} · ${lote.nome}${
+  const description = `${turma.nome} · ${avista ? "à vista (preço especial)" : lote.nome}${
     categoria ? ` · ${categoria === "estudante" ? "estudante" : "profissional"}` : ""
   }${
     parcela

@@ -12,6 +12,7 @@ const ERROS: Record<string, string> = {
   autorizo: "É preciso autorizar o uso de imagem nas gravações para participar.",
   cupom: "Cupom ou código inválido ou expirado.",
   cupom_parcelado: "Cupom e código de indicação valem só no pagamento à vista.",
+  parcelado_encerrado: "O parcelamento em 3x encerrou. A inscrição agora é à vista (Pix ou cartão).",
   campos: "Preencha nome, e-mail e WhatsApp.",
   checkout: "Não conseguimos abrir o pagamento agora. Tente de novo em instantes; se continuar, fale com a gente no WhatsApp (16) 99116-7474.",
   esgotado: "As vagas desta turma esgotaram. Fale com a gente no WhatsApp para entrar na lista de espera.",
@@ -34,6 +35,8 @@ export function FormInscricao(props: {
   parcelas?: { valor: string; ate: string }[];
   /** Valor pago agora no parcelado (1ª + vencidas). */
   entrada?: string;
+  /** Preço especial à vista: aviso curto, ex.: "Preço especial até 31/12 (de R$ 650,00)". */
+  avistaNota?: string;
 }) {
   const [categoria, setCategoria] = useState<"estudante" | "profissional" | "">("");
   const [pagamento, setPagamento] = useState<"avista" | "parcelado">(
@@ -73,6 +76,9 @@ export function FormInscricao(props: {
         <Row label="Quando" value={props.datas} />
         <Row label="Onde" value={props.onde} />
         <Row label={props.lote} value={valor} strong />
+        {props.avistaNota && !props.parcelas && (
+          <p className="pt-1 text-[12px] font-semibold text-[#1F4A33]">{props.avistaNota}</p>
+        )}
       </div>
 
       {msg && (
@@ -222,6 +228,9 @@ export function FormInscricao(props: {
                   <span className="block text-[16px] text-[#1F4A33]" style={{ fontFamily: FRAUNCES }}>
                     Pix à vista ou cartão em até 12x · {valor}
                   </span>
+                  {props.avistaNota && (
+                    <span className="block text-[12px] font-semibold text-[#1F4A33]">{props.avistaNota}</span>
+                  )}
                   <span className="block text-[12px] text-[#4A524C]">No cartão, os juros da maquininha entram no valor das parcelas</span>
                 </span>
               </label>

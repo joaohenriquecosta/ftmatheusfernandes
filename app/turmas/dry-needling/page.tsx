@@ -8,11 +8,11 @@ import * as turmaModel from "@/models/turma";
 export const metadata: Metadata = {
   title: "Curso de Dry Needling — São Carlos · 27 e 28 de Fevereiro",
   description:
-    "30 horas de Dry Needling (20h no fim de semana + 10h de prática supervisionada) com Matheus Fernandes, para estudantes e fisioterapeutas. Prática baseada em evidência, pontos-gatilho e raciocínio clínico. R$650 em 3 parcelas. Turma de 8 vagas, São Carlos/SP.",
+    "30 horas de Dry Needling (20h no fim de semana + 10h de prática supervisionada) com Matheus Fernandes, para estudantes e fisioterapeutas. Prática baseada em evidência, pontos-gatilho e raciocínio clínico. Turma de 8 vagas, São Carlos/SP.",
 };
 
-// Entrada do parcelado muda quando uma parcela vence.
-export const revalidate = 3600;
+// Entrada do parcelado, fim do parcelamento e preço à vista mudam com a data.
+export const revalidate = 600;
 
 const FRAUNCES = "var(--font-fraunces), Georgia, serif";
 const WHATSAPP_URL =
@@ -22,7 +22,10 @@ const INSCRICAO_URL = "/turmas/dry-needling/inscricao";
 export default function DryNeedlingPage() {
   const turma = turmaModel.get("dry-needling-2027")!;
   const valor = turma.lotes[0].valorCents / 100;
-  const parcelas = turma.parcelas ?? [];
+  const parcelado = turmaModel.parcelamentoAberto(turma);
+  const parcelas = parcelado ? (turma.parcelas ?? []) : [];
+  const avista = turmaModel.avistaVigente(turma);
+  const valorAVista = (avista?.valorCents ?? valor * 100) / 100;
   const dia = (iso: string) =>
     new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
   return (
@@ -260,17 +263,29 @@ export default function DryNeedlingPage() {
                 className="mb-8 text-[clamp(40px,5vw,64px)] leading-[1.05] tracking-[-0.02em]"
                 style={{ fontFamily: FRAUNCES }}
               >
-                R$ {valor} em{" "}
-                <em className="font-light text-[#F4C690] italic">{parcelas.length} parcelas.</em>
+                {parcelado ? (
+                  <>
+                    R$ {valor} em{" "}
+                    <em className="font-light text-[#F4C690] italic">{parcelas.length} parcelas.</em>
+                  </>
+                ) : (
+                  <>
+                    R$ {valorAVista}{" "}
+                    <em className="font-light text-[#F4C690] italic">à vista.</em>
+                  </>
+                )}
               </h2>
               <p className="mb-10 max-w-[480px] text-[14px] leading-[1.6] text-[#FAF7F1]/70">
-                Mesmo valor para estudantes e fisioterapeutas, sem juros. Você
-                paga a 1ª parcela na inscrição e as próximas pelo link que chega
-                no seu e-mail. Também dá pra pagar tudo de uma vez: Pix à
-                vista ou cartão em até 12x, com os juros da maquininha.
+                Mesmo valor para estudantes e fisioterapeutas.{" "}
+                {parcelado
+                  ? `Em ${parcelas.length} parcelas sem juros, você paga a 1ª na inscrição e as próximas pelo link que chega no seu e-mail (inscrição parcelada até ${dia(parcelas[0].ate)}). `
+                  : ""}
+                {avista
+                  ? `À vista sai por R$ ${avista.valorCents / 100} até ${dia(avista.ate)} (economia de R$ ${valor - avista.valorCents / 100}): Pix ou cartão em até 12x, com os juros da maquininha. `
+                  : "À vista: Pix ou cartão em até 12x, com os juros da maquininha. "}
                 Turma de {turma.vagas} vagas.
               </p>
-              <ol className="max-w-[480px] border-t border-[#FAF7F1]/15">
+              <ol className={parcelado ? "max-w-[480px] border-t border-[#FAF7F1]/15" : "hidden"}>
                 {parcelas.map((p, i) => (
                   <li
                     key={p.ate}
@@ -290,17 +305,23 @@ export default function DryNeedlingPage() {
             <div className="lg:col-span-5">
               <div className="border-l-[3px] border-[#E89B3C] pl-8">
                 <div className="mb-2 text-[11px] font-semibold tracking-[0.28em] text-[#F4C690] uppercase">
-                  Inscrição · 1ª parcela
+                  {parcelado ? "Inscrição · 1ª parcela" : avista ? `À vista · até ${dia(avista.ate)}` : "Inscrição · à vista"}
                 </div>
                 <div
                   className="text-[clamp(56px,8vw,96px)] leading-none tracking-[-0.02em]"
                   style={{ fontFamily: FRAUNCES }}
                 >
                   <span className="text-[0.4em] text-[#F4C690]">R$ </span>
-                  {(turmaModel.proximaParcela(turma, 0)?.valorCents ?? valor * 100) / 100}
+                  {parcelado
+                    ? (turmaModel.proximaParcela(turma, 0)?.valorCents ?? valor * 100) / 100
+                    : valorAVista}
                 </div>
                 <div className="mt-3 text-[13px] text-[#FAF7F1]/70">
-                  Total R$ {valor} · 30h de curso
+                  {parcelado
+                    ? `Total R$ ${valor}${avista ? ` · ou R$ ${avista.valorCents / 100} à vista até ${dia(avista.ate)}` : ""}`
+                    : avista
+                      ? `Depois, R$ ${valor}`
+                      : "30h de curso"}
                 </div>
                 <a
                   href={INSCRICAO_URL}
