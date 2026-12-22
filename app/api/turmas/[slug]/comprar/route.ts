@@ -146,7 +146,7 @@ export async function POST(
       description,
       context: `turma:${slug}`,
       coupon: cupom?.code,
-      fullAmountCents: sinal || parcela ? valorCents : undefined,
+      fullAmountCents: sinal ? baseCents : parcela ? valorCents : undefined,
       balanceDueAt: parcela ? ultimaParcela : cupom?.balanceDueAt,
       customerName: customer.name,
       customerEmail: customer.email,

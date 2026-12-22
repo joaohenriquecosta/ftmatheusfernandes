@@ -92,6 +92,7 @@ export default async function InscricaoPage({
                   valor: brl(p.valorCents),
                   ate: dia(p.ate),
                 })) : undefined}
+                totalParcelado={brl(lote.valorCents)}
                 entrada={brl(turmaModel.proximaParcela(turma, 0)?.valorCents ?? 0)}
               />
             )}

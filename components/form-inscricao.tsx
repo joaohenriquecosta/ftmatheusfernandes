@@ -37,6 +37,8 @@ export function FormInscricao(props: {
   entrada?: string;
   /** Preço especial à vista: aviso curto, ex.: "Preço especial até 31/12 (de R$ 650,00)". */
   avistaNota?: string;
+  /** Total do parcelado, ex.: "R$ 650,00" (resumo quando o parcelado está marcado). */
+  totalParcelado?: string;
 }) {
   const [categoria, setCategoria] = useState<"estudante" | "profissional" | "">("");
   const [pagamento, setPagamento] = useState<"avista" | "parcelado">(
@@ -75,7 +77,11 @@ export function FormInscricao(props: {
         <Row label="Curso" value={props.curso} />
         <Row label="Quando" value={props.datas} />
         <Row label="Onde" value={props.onde} />
-        <Row label={props.lote} value={valor} strong />
+        {pagamento === "parcelado" && props.parcelas ? (
+          <Row label={`Em ${props.parcelas.length} parcelas`} value={props.totalParcelado ?? valor} strong />
+        ) : (
+          <Row label={props.lote} value={valor} strong />
+        )}
         {props.avistaNota && !props.parcelas && (
           <p className="pt-1 text-[12px] font-semibold text-[#1F4A33]">{props.avistaNota}</p>
         )}
