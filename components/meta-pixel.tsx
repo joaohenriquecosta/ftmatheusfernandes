@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
-import { compra, evento, paginaRastreada, PIXEL_ID, primeiraVez } from "@/lib/meta-pixel";
+import { evento, paginaRastreada, PIXEL_ID, primeiraVez } from "@/lib/meta-pixel";
 
 type FbqStub = ((...args: unknown[]) => void) & {
   callMethod?: (...args: unknown[]) => void;
@@ -59,12 +59,5 @@ export function MetaLead({ curso, slug }: { curso: string; slug: string }) {
     carregar();
     if (primeiraVez(`lead:${slug}`)) evento("Lead", { content_name: curso });
   }, [curso, slug]);
-  return null;
-}
-
-/** Inscrição paga. `eventId` nunca é o id do pedido (ver lib/meta-pixel). */
-export function MetaCompra(props: { eventId: string; valorCents: number; curso: string }) {
-  const { eventId, valorCents, curso } = props;
-  useEffect(() => compra(eventId, valorCents, curso), [eventId, valorCents, curso]);
   return null;
 }

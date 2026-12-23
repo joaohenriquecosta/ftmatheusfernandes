@@ -44,32 +44,3 @@ export function primeiraVez(chave: string): boolean {
   }
   return true;
 }
-
-const cookie = (nome: string) =>
-  document.cookie.split("; ").find((c) => c.startsWith(`${nome}=`))?.slice(nome.length + 1);
-
-/**
- * Compra confirmada, enviada direto ao endpoint /tr (o mesmo do <noscript>
- * oficial) em vez do fbq: assim a URL informada é fixa e o id do pedido, que
- * dá acesso à página dele, não sai do site.
- */
-export function compra(eventId: string, valorCents: number, curso: string): void {
-  if (!PIXEL_ID || !primeiraVez(`compra:${eventId}`)) return;
-  const q = new URLSearchParams({
-    id: PIXEL_ID,
-    ev: "Purchase",
-    dl: `${window.location.origin}/inscricao/sucesso`,
-    ts: String(Date.now()),
-    eid: eventId,
-    "cd[value]": (valorCents / 100).toFixed(2),
-    "cd[currency]": "BRL",
-    "cd[content_name]": curso,
-    noscript: "1",
-  });
-  // Cookies do próprio pixel: ligam a compra ao clique no anúncio.
-  for (const [param, nome] of [["fbp", "_fbp"], ["fbc", "_fbc"]]) {
-    const v = cookie(nome);
-    if (v) q.set(param, v);
-  }
-  new Image().src = `https://www.facebook.com/tr/?${q}`;
-}

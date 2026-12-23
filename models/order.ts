@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 
+import type { Rastro } from "@/lib/meta-conversoes";
+
 export type OrderStatus = "pending" | "paid" | "failed";
 
 export type Order = {
@@ -33,6 +35,8 @@ export type Order = {
   registro?: string;
   /** URL do checkout da InfinitePay (reaproveitada se o aluno clicar de novo). */
   checkoutUrl?: string;
+  /** Cookies do pixel da Meta e navegador, para medir a compra (ver lib/meta-conversoes). */
+  rastro?: Rastro;
 };
 
 // Persistência: Neon Postgres quando DATABASE_URL existe; senão Map em memória
@@ -74,7 +78,8 @@ function ensureSchema(): Promise<unknown> {
       ADD COLUMN IF NOT EXISTS balance_paid_at timestamptz,
       ADD COLUMN IF NOT EXISTS parent_id text,
       ADD COLUMN IF NOT EXISTS registro text`,
-  ).then(() => sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_url text`)
+  ).then(() => sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_url text,
+      ADD COLUMN IF NOT EXISTS rastro jsonb`)
     .catch((err: unknown) => {
       // Falha passageira não pode travar a instância: tenta de novo no próximo pedido.
       globalForStore.__ftmf_order_schema = undefined;
@@ -113,6 +118,7 @@ function fromRow(r: Row): Order {
     parentId: s(r.parent_id),
     registro: s(r.registro),
     checkoutUrl: s(r.checkout_url),
+    rastro: (r.rastro as Rastro | null) ?? undefined,
   };
 }
 
@@ -128,6 +134,7 @@ export type CreateOrderInput = {
   balanceDueAt?: string;
   parentId?: string;
   registro?: string;
+  rastro?: Rastro;
 };
 
 export async function create(input: CreateOrderInput): Promise<Order> {
@@ -146,11 +153,12 @@ export async function create(input: CreateOrderInput): Promise<Order> {
     balanceDueAt: input.balanceDueAt,
     parentId: input.parentId,
     registro: input.registro,
+    rastro: input.rastro,
   };
   if (sql) {
     await ensureSchema();
-    await sql`INSERT INTO orders (id, amount_cents, description, status, created_at, customer_name, customer_email, customer_phone, context, coupon, full_amount_cents, balance_due_at, parent_id, registro)
-      VALUES (${order.id}, ${order.amountCents}, ${order.description}, 'pending', ${order.createdAt}, ${order.customerName ?? null}, ${order.customerEmail ?? null}, ${order.customerPhone ?? null}, ${order.context ?? null}, ${order.coupon ?? null}, ${order.fullAmountCents ?? null}, ${order.balanceDueAt ?? null}, ${order.parentId ?? null}, ${order.registro ?? null})`;
+    await sql`INSERT INTO orders (id, amount_cents, description, status, created_at, customer_name, customer_email, customer_phone, context, coupon, full_amount_cents, balance_due_at, parent_id, registro, rastro)
+      VALUES (${order.id}, ${order.amountCents}, ${order.description}, 'pending', ${order.createdAt}, ${order.customerName ?? null}, ${order.customerEmail ?? null}, ${order.customerPhone ?? null}, ${order.context ?? null}, ${order.coupon ?? null}, ${order.fullAmountCents ?? null}, ${order.balanceDueAt ?? null}, ${order.parentId ?? null}, ${order.registro ?? null}, ${order.rastro ? JSON.stringify(order.rastro) : null}::jsonb)`;
   } else {
     mem.set(order.id, order);
   }
