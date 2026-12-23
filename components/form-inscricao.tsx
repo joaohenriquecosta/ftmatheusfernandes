@@ -280,7 +280,11 @@ export function FormInscricao(props: {
       <p className="mt-6 text-center text-[11px] leading-[1.6] text-[#4A524C]/80">
         Você será redirecionado ao checkout seguro da InfinitePay. Pix ou cartão
         em até 12x. Seus dados são usados para confirmar a inscrição, conferir a
-        categoria e adicionar você ao grupo da turma.
+        categoria e adicionar você ao grupo da turma.{" "}
+        <a href="/privacidade" target="_blank" className="text-[#1F4A33] underline underline-offset-2">
+          Como cuidamos dos seus dados
+        </a>
+        .
       </p>
     </form>
   );

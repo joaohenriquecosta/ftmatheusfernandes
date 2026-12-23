@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 
+import { AvisoCookies } from "@/components/aviso-cookies";
 import { MetaPixel } from "@/components/meta-pixel";
 import { WhatsAppFloating } from "@/components/whatsapp-floating";
 
@@ -45,6 +46,7 @@ export default function RootLayout({
         />
         {children}
         <WhatsAppFloating />
+        <AvisoCookies />
         <MetaPixel />
       </body>
     </html>
