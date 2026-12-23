@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { LockOutline } from "@/components/icons";
+import { evento } from "@/lib/meta-pixel";
 
 const FRAUNCES = "var(--font-fraunces), Georgia, serif";
 
@@ -69,6 +70,7 @@ export function FormInscricao(props: {
       onSubmit={(e) => {
         if (enviando) return e.preventDefault();
         setEnviando(true);
+        evento("InitiateCheckout", { content_name: props.curso });
         // Se a navegação parar (Esc, rede caiu), libera outro envio.
         setTimeout(() => setEnviando(false), 30000);
       }}

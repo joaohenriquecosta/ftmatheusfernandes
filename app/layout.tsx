@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 
+import { MetaPixel } from "@/components/meta-pixel";
 import { WhatsAppFloating } from "@/components/whatsapp-floating";
 
 const inter = Inter({
@@ -42,6 +43,7 @@ export default function RootLayout({
         />
         {children}
         <WhatsAppFloating />
+        <MetaPixel />
       </body>
     </html>
   );

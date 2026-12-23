@@ -1,10 +1,16 @@
+import { createHash } from "node:crypto";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { MetaCompra } from "@/components/meta-pixel";
 import * as notify from "@/models/notify";
 import * as order from "@/models/order";
 import * as payment from "@/models/payment";
 import * as turmaModel from "@/models/turma";
+
+// O id do pedido na URL dá acesso a ele: não mandar a URL como referência.
+export const metadata: Metadata = { referrer: "strict-origin" };
 
 function formatCents(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", {
@@ -81,6 +87,14 @@ export default async function SucessoPage({
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-16 text-[#1A1F1B] md:px-12 md:py-24">
       {!paid && <meta httpEquiv="refresh" content="5" />}
+      {/* Só a inscrição conta como compra (com o valor cheio do curso); parcelas não. */}
+      {paid && !found.parentId && turma && (
+        <MetaCompra
+          eventId={createHash("sha256").update(`meta:${found.id}`).digest("hex").slice(0, 32)}
+          valorCents={found.fullAmountCents ?? found.amountCents}
+          curso={turma.nome}
+        />
+      )}
       <div className="mx-auto max-w-[560px]">
         {erroCheckout && (
           <p role="alert" className="mb-8 border-l-2 border-red-700 pl-3 text-[13px] text-red-700">
