@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 
+import { MetaPixel } from "@/components/meta-pixel";
 import { WhatsAppFloating } from "@/components/whatsapp-floating";
 
 const inter = Inter({
@@ -21,6 +22,8 @@ export const metadata: Metadata = {
   title: "Matheus Fernandes — Fisioterapeuta Esportivo",
   description:
     "Fisioterapeuta esportivo. Terapias manuais modernas, raciocínio clínico baseado em evidência.",
+  // URLs com token, id de pedido ou código de certificado não saem como referência.
+  referrer: "strict-origin",
   metadataBase: new URL("https://ftmatheusfernandes.com.br"),
 };
 
@@ -42,6 +45,7 @@ export default function RootLayout({
         />
         {children}
         <WhatsAppFloating />
+        <MetaPixel />
       </body>
     </html>
   );

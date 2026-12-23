@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { DevCredit } from "@/components/dev-credit";
 import { ArrowRight } from "@/components/icons";
+import { MetaLead } from "@/components/meta-pixel";
 import * as turmaModel from "@/models/turma";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ export default async function JoelhoPage({
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#FAF7F1] text-[#1A1F1B]">
+      {lista === "ok" && <MetaLead curso={turma.nome} slug={SLUG} />}
       <div
         className="pointer-events-none fixed inset-0 z-1 opacity-5"
         style={{

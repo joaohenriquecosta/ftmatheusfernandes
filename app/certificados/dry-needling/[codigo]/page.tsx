@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { DevCredit } from "@/components/dev-credit";
@@ -80,13 +79,15 @@ export default async function CertificadoPage({ params }: Props) {
       <div className="absolute inset-x-0 top-0 z-10 h-0.5 bg-[#1F4A33]" />
 
       <nav className="relative mx-auto flex max-w-[1100px] items-center justify-between px-6 pt-10 md:px-12">
-        <Link
+        {/* Carga completa, sem <Link>: o pixel de "/" não pode dividir o documento com esta URL. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a
           href="/"
           className="inline-flex flex-col gap-1 text-[11px] font-medium tracking-[0.18em] text-[#4A524C] uppercase transition-colors hover:text-[#1F4A33]"
         >
           <span>← Matheus Fernandes</span>
           <span className="text-[10px] tracking-[0.2em] text-[#4A524C]/60">CREFITO 3/321383-F</span>
-        </Link>
+        </a>
         <div className="hidden text-[11px] tracking-[0.18em] text-[#4A524C] uppercase md:block">
           Verificação de certificado
         </div>
@@ -206,9 +207,9 @@ export default async function CertificadoPage({ params }: Props) {
         <p className="mt-10 max-w-[640px] text-[13px] leading-[1.6] text-[#4A524C]">
           Este é o endereço permanente deste certificado. Ele pode ser usado como URL da credencial no LinkedIn e serve
           para que qualquer pessoa confira a autenticidade do documento.{" "}
-          <Link href="/turmas/dry-needling" className="text-[#1F4A33] underline underline-offset-2">
+          <a href="/turmas/dry-needling" className="text-[#1F4A33] underline underline-offset-2">
             Sobre o curso
-          </Link>
+          </a>
           .
         </p>
         <DevCredit />

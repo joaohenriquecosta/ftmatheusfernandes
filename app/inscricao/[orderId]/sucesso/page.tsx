@@ -1,10 +1,17 @@
-import Link from "next/link";
+import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
 
+import { MetaCompra } from "@/components/meta-pixel";
 import * as notify from "@/models/notify";
 import * as order from "@/models/order";
 import * as payment from "@/models/payment";
 import * as turmaModel from "@/models/turma";
+
+// Só pagamento recente vira compra na Meta: a página é revisitada meses depois
+// (link das parcelas), às vezes em outro aparelho.
+function pagoHaPouco(o: order.Order): boolean {
+  return !!o.paidAt && Date.now() - new Date(o.paidAt).getTime() < 24 * 60 * 60 * 1000;
+}
 
 function formatCents(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", {
@@ -81,6 +88,14 @@ export default async function SucessoPage({
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-16 text-[#1A1F1B] md:px-12 md:py-24">
       {!paid && <meta httpEquiv="refresh" content="5" />}
+      {/* Só a inscrição conta como compra (com o valor cheio do curso); parcelas não. */}
+      {paid && !found.parentId && turma && pagoHaPouco(found) && (
+        <MetaCompra
+          eventId={createHash("sha256").update(`meta:${found.id}`).digest("hex").slice(0, 32)}
+          valorCents={found.fullAmountCents ?? found.amountCents}
+          curso={turma.nome}
+        />
+      )}
       <div className="mx-auto max-w-[560px]">
         {erroCheckout && (
           <p role="alert" className="mb-8 border-l-2 border-red-700 pl-3 text-[13px] text-red-700">
@@ -178,12 +193,14 @@ export default async function SucessoPage({
         )}
 
         <div className="mt-10">
-          <Link
+          {/* Carga completa, sem <Link>: o pixel de "/" não pode dividir o documento com esta URL. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a
             href="/"
             className="inline-flex items-center gap-2 text-[12px] font-semibold tracking-[0.2em] text-[#1F4A33] uppercase transition-colors hover:text-[#E89B3C]"
           >
             ← Voltar ao site
-          </Link>
+          </a>
         </div>
       </div>
     </main>
