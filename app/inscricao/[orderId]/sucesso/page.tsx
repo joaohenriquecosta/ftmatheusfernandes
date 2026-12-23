@@ -1,17 +1,11 @@
-import { createHash } from "node:crypto";
+import { after } from "next/server";
 import { notFound } from "next/navigation";
 
-import { MetaCompra } from "@/components/meta-pixel";
+import { enviarCompra } from "@/lib/meta-conversoes";
 import * as notify from "@/models/notify";
 import * as order from "@/models/order";
 import * as payment from "@/models/payment";
 import * as turmaModel from "@/models/turma";
-
-// Só pagamento recente vira compra na Meta: a página é revisitada meses depois
-// (link das parcelas), às vezes em outro aparelho.
-function pagoHaPouco(o: order.Order): boolean {
-  return !!o.paidAt && Date.now() - new Date(o.paidAt).getTime() < 24 * 60 * 60 * 1000;
-}
 
 function formatCents(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", {
@@ -45,7 +39,10 @@ async function attemptVerifyFromQuery(orderId: string, search: Awaited<Search>) 
         method: status.method,
         receiptUrl,
       });
-      if (paid) await Promise.all([notify.orderEvent("paid", paid), notify.customerPaid(paid)]);
+      if (paid) {
+        after(() => enviarCompra(paid));
+        await Promise.all([notify.orderEvent("paid", paid), notify.customerPaid(paid)]);
+      }
     }
   } catch (err) {
     console.error(
@@ -88,14 +85,6 @@ export default async function SucessoPage({
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-16 text-[#1A1F1B] md:px-12 md:py-24">
       {!paid && <meta httpEquiv="refresh" content="5" />}
-      {/* Só a inscrição conta como compra (com o valor cheio do curso); parcelas não. */}
-      {paid && !found.parentId && turma && pagoHaPouco(found) && (
-        <MetaCompra
-          eventId={createHash("sha256").update(`meta:${found.id}`).digest("hex").slice(0, 32)}
-          valorCents={found.fullAmountCents ?? found.amountCents}
-          curso={turma.nome}
-        />
-      )}
       <div className="mx-auto max-w-[560px]">
         {erroCheckout && (
           <p role="alert" className="mb-8 border-l-2 border-red-700 pl-3 text-[13px] text-red-700">

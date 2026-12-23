@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { lerRastro } from "@/lib/meta-conversoes";
 import { normalizePhone } from "@/models/infinitepay";
 import * as notify from "@/models/notify";
 import * as orderModel from "@/models/order";
@@ -152,6 +153,7 @@ export async function POST(
       customerEmail: customer.email,
       customerPhone: customer.phone,
       registro,
+      rastro: lerRastro((n) => req.cookies.get(n)?.value, req.headers.get("user-agent")),
     });
     orderId = order.id;
     const link = await paymentModel.create({

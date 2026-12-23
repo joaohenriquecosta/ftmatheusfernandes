@@ -1,5 +1,6 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { after, NextResponse, type NextRequest } from "next/server";
 
+import { enviarCompra } from "@/lib/meta-conversoes";
 import * as infinitepay from "@/models/infinitepay";
 import * as notify from "@/models/notify";
 import * as order from "@/models/order";
@@ -46,7 +47,10 @@ export async function POST(request: NextRequest) {
       method: status.method,
       receiptUrl: webhook.receipt_url,
     });
-    if (paid) await Promise.all([notify.orderEvent("paid", paid), notify.customerPaid(paid)]);
+    if (paid) {
+      after(() => enviarCompra(paid));
+      await Promise.all([notify.orderEvent("paid", paid), notify.customerPaid(paid)]);
+    }
 
     return new NextResponse("ok", { status: 200 });
   } catch (err) {
