@@ -2,7 +2,7 @@ const SITE_URL = "https://joaohenriquecosta.dev";
 
 export function DevCredit() {
   return (
-    <div className="mt-16 flex justify-center">
+    <div className="mt-16 flex flex-col items-center gap-3">
       <a
         href={SITE_URL}
         target="_blank"
@@ -34,6 +34,13 @@ export function DevCredit() {
             ↗
           </span>
         </span>
+      </a>
+      {/* <a> e não <Link>: este rodapé também está em páginas com URL sensível. */}
+      <a
+        href="/privacidade"
+        className="inline-flex min-h-11 items-center px-3 text-[12px] text-[#4A524C] underline-offset-4 hover:text-[#1F4A33] hover:underline"
+      >
+        Privacidade e cookies
       </a>
     </div>
   );

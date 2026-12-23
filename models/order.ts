@@ -35,7 +35,7 @@ export type Order = {
   registro?: string;
   /** URL do checkout da InfinitePay (reaproveitada se o aluno clicar de novo). */
   checkoutUrl?: string;
-  /** Cookies do pixel da Meta e navegador, para medir a compra (ver lib/meta-conversoes). */
+  /** Cookies do pixel da Meta e navegador, só com aceite (ver lib/meta-conversoes). Temporário. */
   rastro?: Rastro;
 };
 
@@ -157,6 +157,7 @@ export async function create(input: CreateOrderInput): Promise<Order> {
   };
   if (sql) {
     await ensureSchema();
+    await apagarRastrosVencidos();
     await sql`INSERT INTO orders (id, amount_cents, description, status, created_at, customer_name, customer_email, customer_phone, context, coupon, full_amount_cents, balance_due_at, parent_id, registro, rastro)
       VALUES (${order.id}, ${order.amountCents}, ${order.description}, 'pending', ${order.createdAt}, ${order.customerName ?? null}, ${order.customerEmail ?? null}, ${order.customerPhone ?? null}, ${order.context ?? null}, ${order.coupon ?? null}, ${order.fullAmountCents ?? null}, ${order.balanceDueAt ?? null}, ${order.parentId ?? null}, ${order.registro ?? null}, ${order.rastro ? JSON.stringify(order.rastro) : null}::jsonb)`;
   } else {
@@ -164,6 +165,38 @@ export async function create(input: CreateOrderInput): Promise<Order> {
   }
   console.log("[order:create]", order.id, input.amountCents, input.description);
   return order;
+}
+
+/** Apaga os dados de anúncio de um pedido (depois do envio à Meta). */
+export async function apagarRastro(id: string): Promise<void> {
+  if (!sql) {
+    const o = mem.get(id);
+    if (o) o.rastro = undefined;
+    return;
+  }
+  await sql`UPDATE orders SET rastro = NULL WHERE id = ${id}`;
+}
+
+/** Permissão retirada: apaga os dados de anúncio de todos os pedidos deste navegador. */
+export async function apagarRastrosDe({ fbp, fbc }: Pick<Rastro, "fbp" | "fbc">): Promise<void> {
+  if (!sql) {
+    for (const o of mem.values()) {
+      if ((fbp && o.rastro?.fbp === fbp) || (fbc && o.rastro?.fbc === fbc)) o.rastro = undefined;
+    }
+    return;
+  }
+  await ensureSchema();
+  await sql`UPDATE orders SET rastro = NULL
+    WHERE rastro->>'fbp' = ${fbp ?? null} OR rastro->>'fbc' = ${fbc ?? null}`;
+}
+
+/** Inscrição não paga em 30 dias: apaga os dados de anúncio. Roda a cada inscrição nova. */
+async function apagarRastrosVencidos(): Promise<void> {
+  if (!sql) return;
+  await sql`UPDATE orders SET rastro = NULL
+    WHERE rastro IS NOT NULL AND created_at < now() - interval '30 days'`.catch((err: unknown) => {
+    console.error("[order] rastros vencidos", err instanceof Error ? err.message : err);
+  });
 }
 
 export async function get(id: string): Promise<Order | undefined> {

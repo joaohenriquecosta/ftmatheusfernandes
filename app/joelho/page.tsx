@@ -385,7 +385,11 @@ export default async function JoelhoPage({
                     <ArrowRight className="relative transition-transform group-hover:translate-x-1" />
                   </button>
                   <p className="text-[11px] leading-[1.6] text-[#FAF7F1]/60">
-                    Seus dados são usados só para avisar sobre este curso.
+                    Seus dados são usados só para avisar sobre este curso.{" "}
+                    <a href="/privacidade" target="_blank" className="underline underline-offset-2">
+                      Como cuidamos deles
+                    </a>
+                    .
                   </p>
                 </form>
               )}
