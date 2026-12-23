@@ -26,7 +26,11 @@ export function paginaRastreada(pathname: string): boolean {
 export function evento(nome: string, dados?: Dados): void {
   if (!PIXEL_ID || !paginaRastreada(window.location.pathname)) return;
   const { fbq } = window as unknown as { fbq?: Fbq };
-  fbq?.("track", nome, dados ?? {});
+  try {
+    fbq?.("track", nome, dados ?? {});
+  } catch {
+    // Script de terceiro (ou o substituto de um bloqueador) nunca derruba a página.
+  }
 }
 
 /** `true` só na primeira vez neste navegador (recarregar não conta de novo). */

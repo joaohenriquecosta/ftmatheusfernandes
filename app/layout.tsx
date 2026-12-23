@@ -22,6 +22,8 @@ export const metadata: Metadata = {
   title: "Matheus Fernandes — Fisioterapeuta Esportivo",
   description:
     "Fisioterapeuta esportivo. Terapias manuais modernas, raciocínio clínico baseado em evidência.",
+  // URLs com token, id de pedido ou código de certificado não saem como referência.
+  referrer: "strict-origin",
   metadataBase: new URL("https://ftmatheusfernandes.com.br"),
 };
 
