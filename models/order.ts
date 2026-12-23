@@ -177,6 +177,19 @@ export async function apagarRastro(id: string): Promise<void> {
   await sql`UPDATE orders SET rastro = NULL WHERE id = ${id}`;
 }
 
+/** Permissão retirada: apaga os dados de anúncio de todos os pedidos deste navegador. */
+export async function apagarRastrosDe({ fbp, fbc }: Pick<Rastro, "fbp" | "fbc">): Promise<void> {
+  if (!sql) {
+    for (const o of mem.values()) {
+      if ((fbp && o.rastro?.fbp === fbp) || (fbc && o.rastro?.fbc === fbc)) o.rastro = undefined;
+    }
+    return;
+  }
+  await ensureSchema();
+  await sql`UPDATE orders SET rastro = NULL
+    WHERE rastro->>'fbp' = ${fbp ?? null} OR rastro->>'fbc' = ${fbc ?? null}`;
+}
+
 /** Inscrição não paga em 30 dias: apaga os dados de anúncio. Roda a cada inscrição nova. */
 async function apagarRastrosVencidos(): Promise<void> {
   if (!sql) return;

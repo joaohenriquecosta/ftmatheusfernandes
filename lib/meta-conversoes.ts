@@ -26,6 +26,11 @@ const API = process.env.META_GRAPH_URL ?? "https://graph.facebook.com";
 const VERSAO = "v27.0";
 const COOKIE = /^fb\.\d\.\d+\.[\w.-]{1,400}$/;
 
+/** O valor, se tiver o formato dos cookies do pixel. */
+export function cookieMeta(v: unknown): string | undefined {
+  return typeof v === "string" && COOKIE.test(v) ? v : undefined;
+}
+
 /** Sem aceite ou sem cookie do pixel não há rastro, e nada é enviado. */
 export function lerRastro(
   cookie: (nome: string) => string | undefined,
@@ -33,9 +38,8 @@ export function lerRastro(
 ): Rastro | undefined {
   const aceite = lerEscolha(cookie(COOKIE_ESCOLHA));
   if (aceite?.escolha !== "sim") return undefined;
-  const valido = (v?: string) => (v && COOKIE.test(v) ? v : undefined);
-  const fbp = valido(cookie("_fbp"));
-  const fbc = valido(cookie("_fbc"));
+  const fbp = cookieMeta(cookie("_fbp"));
+  const fbc = cookieMeta(cookie("_fbc"));
   if ((!fbp && !fbc) || !userAgent) return undefined;
   return { fbp, fbc, ua: userAgent.slice(0, 500), aceite: aceite.em };
 }

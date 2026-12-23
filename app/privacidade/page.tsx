@@ -52,10 +52,10 @@ export default function PrivacidadePage() {
             dona do Facebook e do Instagram, guarda os cookies{" "}
             <code>_fbp</code> e <code>_fbc</code> por até 90 dias. Com eles, a
             Meta recebe dados do seu navegador, como endereço IP e modelo do
-            aparelho, e fica sabendo que você visitou uma página de curso,
+            aparelho, e fica sabendo que você visitou a página inicial ou a de um curso,
             entrou na lista de espera, começou uma inscrição ou comprou, com o
             nome do curso e o valor. Isso serve para medir os anúncios e
-            mostrá-los a quem pode se interessar. Não enviamos à Meta seu nome,
+            mostrá-los a quem pode se interessar. Para anúncios, não enviamos à Meta seu nome,
             e-mail, telefone, matrícula ou CREFITO.
           </p>
           <PreferenciaCookies />
@@ -67,9 +67,7 @@ export default function PrivacidadePage() {
           <p>
             Você também pode bloquear cookies nas configurações do navegador e
             ajustar os anúncios que vê nas{" "}
-            <A href="https://accountscenter.facebook.com/ad_preferences">preferências da Meta</A>. Se
-            o seu navegador envia o sinal de privacidade GPC, tratamos como
-            recusa e nem perguntamos.
+            <A href="https://accountscenter.facebook.com/ad_preferences">preferências da Meta</A>. Se você ainda não escolheu e o seu navegador envia o sinal de privacidade GPC, tratamos como recusa e nem perguntamos.
           </p>
         </Secao>
 
@@ -85,8 +83,7 @@ export default function PrivacidadePage() {
             </Item>
             <Item t="Pagamento">
               É feito na InfinitePay, que recebe seu nome, e-mail e WhatsApp. O
-              site não recebe os dados do seu cartão, só a confirmação, o valor
-              e a forma de pagamento. Base legal: contrato e obrigações legais.
+              site não recebe os dados do seu cartão, só a confirmação, o valor, a forma de pagamento e o comprovante. Base legal: contrato e obrigações legais.
             </Item>
             <Item t="Lista de espera">
               Nome, e-mail, WhatsApp, se você é estudante ou fisioterapeuta e
@@ -96,8 +93,7 @@ export default function PrivacidadePage() {
             <Item t="Certificado">
               Nome, CREFITO quando houver, curso e data ficam em uma página com
               código, para que você e quem receber o link confirmem que o
-              certificado é verdadeiro. A página pede aos buscadores que não a
-              mostrem nos resultados. Base legal: contrato e legítimo interesse
+              certificado é verdadeiro. A página pede aos buscadores que não a mostrem nos resultados, mas esses dados também constam no código público do site, no GitHub. Base legal: contrato e legítimo interesse
               em evitar fraude.
             </Item>
             <Item t="Imagem e voz">
@@ -140,6 +136,8 @@ export default function PrivacidadePage() {
             <li>Resend: envio de e-mails.</li>
             <li>WhatsApp: atendimento e grupo da turma.</li>
             <li>Google: letras usadas nas páginas de material do curso (recebe seu IP).</li>
+            <li>QR Server: imagem do QR Code na página de pagamento avulso (recebe o link e seu IP).</li>
+            <li>GitHub: código do site, com os dados dos certificados.</li>
             <li>Meta: anúncios, só com a sua permissão.</li>
           </ul>
         </Secao>
@@ -148,7 +146,7 @@ export default function PrivacidadePage() {
           <p>
             O banco de dados, o envio de e-mails e o processamento das
             inscrições ficam em São Paulo. Mesmo assim, Vercel, Neon, Resend,
-            Google e Meta são empresas dos Estados Unidos e podem tratar dados
+            GitHub, Google e Meta são empresas dos Estados Unidos e podem tratar dados
             lá, de forma contínua enquanto usamos o serviço, só para as
             finalidades desta página. No caso da Meta, valem as
             cláusulas-padrão brasileiras previstas no{" "}

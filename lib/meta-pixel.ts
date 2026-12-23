@@ -50,13 +50,26 @@ export function primeiraVez(chave: string): boolean {
 // O que o script da Meta grava no localStorage, além dos cookies.
 const DA_META = ["lastExternalReferrer", "lastExternalReferrerTime", "multiFbc"];
 
-/** Para o pixel (se já carregou) e apaga o que ele guardou neste navegador. */
+/** Para o pixel (se já carregou) e apaga o que ele guardou aqui e nas inscrições não pagas. */
 export function limparMeta(): void {
   const { fbq } = window as unknown as { fbq?: Fbq };
   try {
     fbq?.("consent", "revoke");
   } catch {
     // Mesmo caso de evento().
+  }
+  const ler = (nome: string) =>
+    document.cookie.split("; ").find((c) => c.startsWith(`${nome}=`))?.slice(nome.length + 1);
+  const fbp = ler("_fbp");
+  const fbc = ler("_fbc");
+  if (fbp || fbc) {
+    // Os valores vão no corpo porque os cookies somem logo abaixo.
+    fetch("/api/privacidade/retirar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fbp, fbc }),
+      keepalive: true,
+    }).catch(() => {});
   }
   const host = window.location.hostname.replace(/^www\./, "");
   for (const nome of ["_fbp", "_fbc"]) {
