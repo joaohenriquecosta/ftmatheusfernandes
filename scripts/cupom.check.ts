@@ -16,10 +16,10 @@ assert.equal(t.aplicarCupom(turma, lote, "OUTRO"), null);
 const ind = t.aplicarCupom(turma, lote, "indicacao", new Date("2026-11-10T12:00:00-03:00"))!;
 assert.equal(ind.valorCents, 40000); assert.equal(ind.balanceDueAt, undefined);
 assert.equal(t.aplicarCupom(t.get("uberaba")!, lote, "INDICACAO"), null);
-// DN 2027: parcelado aceita inscrição até 27/12; à vista R$600 até 31/12
+// DN 2027: parcelado aceita inscrição até 31/12; à vista R$600 até 31/12
 const DT = (x: string) => new Date(x);
-assert.equal(t.parcelamentoAberto(dn, DT("2026-12-27T23:59:00-03:00")), true);
-assert.equal(t.parcelamentoAberto(dn, DT("2026-12-28T00:00:01-03:00")), false);
+assert.equal(t.parcelamentoAberto(dn, DT("2026-12-31T23:59:00-03:00")), true);
+assert.equal(t.parcelamentoAberto(dn, DT("2027-01-01T00:00:01-03:00")), false);
 assert.equal(t.parcelamentoAberto(t.get("joelho")!), false);
 assert.equal(t.avistaVigente(dn, DT("2026-12-31T23:59:00-03:00"))!.valorCents, 60000);
 assert.equal(t.avistaVigente(dn, DT("2027-01-01T00:00:01-03:00")), null);
@@ -46,10 +46,10 @@ assert.equal(ip.normalizePhone("1633721569"), "1633721569"); // fixo
 assert.equal(ip.normalizePhone("16 99123-4569"), "16991234569");
 assert.equal(ip.normalizePhone("+55 19 9812-1569"), "19998121569");
 console.log("ok phone");
-// Parcelado DN 2027: 225 até 27/12, 225 até 27/01, 200 até 27/02
+// Parcelado DN 2027: 225 até 31/12, 225 até 27/01, 200 até 27/02
 const D = (x: string) => new Date(x + "T12:00:00-03:00");
 assert.equal(dn.parcelas!.reduce((s2, p) => s2 + p.valorCents, 0), 65000);
-assert.deepEqual(t.proximaParcela(dn, 0, D("2026-12-11")), { valorCents: 22500, ate: "2026-12-27T23:59:59-03:00", numero: 1, total: 3 });
+assert.deepEqual(t.proximaParcela(dn, 0, D("2026-12-11")), { valorCents: 22500, ate: "2026-12-31T23:59:59-03:00", numero: 1, total: 3 });
 assert.equal(t.proximaParcela(dn, 0, D("2027-01-10"))!.valorCents, 22500); // 1ª vencida = entrada
 assert.equal(t.proximaParcela(dn, 0, D("2027-02-01"))!.valorCents, 45000); // 1ª+2ª
 assert.equal(t.proximaParcela(dn, 22500, D("2026-12-20"))!.numero, 2);
