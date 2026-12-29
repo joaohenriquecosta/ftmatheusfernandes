@@ -158,9 +158,9 @@ const TURMAS: Record<string, Turma> = {
         endsAt: "2027-02-27T08:00:00-03:00",
       },
     ],
-    // R$650 em 3x (decidido em 2026-12-11).
+    // R$650 em 3x (decidido em 2026-12-11; 1ª parcela estendida de 27/12 para 31/12 em 2026-12-29).
     parcelas: [
-      { valorCents: 22500, ate: "2026-12-27T23:59:59-03:00" },
+      { valorCents: 22500, ate: "2026-12-31T23:59:59-03:00" },
       { valorCents: 22500, ate: "2027-01-27T23:59:59-03:00" },
       { valorCents: 20000, ate: "2027-02-27T08:00:00-03:00" },
     ],
